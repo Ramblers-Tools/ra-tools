@@ -11,7 +11,8 @@
  * 14/11/26 RH Changed-walk marker from the ra_tweaks settings
  * 15/11/26 RH The leader's link (Walks Manager's link to a site or file, often a GPX route)
  * 18/11/26 RH Routes uploaded through ra_tweaks (route) and the GPX / OS Maps / Outdoor Active labels (route_labels)
- * 20/11/26 RH The route walked: a member's recording from the app, shown by ra_tweaks (route_walked)
+ * 20/11/26 RH The route walked: a member's recording from the app, shown by ra_tweaks (route_walked), only
+ *             when the walk has no planned route
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -188,7 +189,8 @@ class WalksFeedMapper {
             'url' => self::walkUrl($id, $walkPage, $w['url'] ?? null),
             'link' => self::link($w['external_url'] ?? null),
             'route' => self::route($route),
-            'route_walked' => self::route($route['walked'] ?? null),
+            // The planned route always wins: a recording is only sent for a walk without one.
+            'route_walked' => self::route($route) === null ? self::route($route['walked'] ?? null) : null,
             'route_labels' => self::routeLabels($w, self::route($route) !== null || self::route($route['walked'] ?? null) !== null),
         ];
         return array_filter($walk, fn($v) => $v !== null);

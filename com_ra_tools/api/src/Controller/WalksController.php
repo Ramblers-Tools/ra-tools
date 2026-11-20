@@ -114,7 +114,8 @@ class WalksController extends BaseController {
             ];
         }
 
-        // The route walked: the members' recording ra_tweaks shows for the walk.
+        // The route walked: the members' recording ra_tweaks shows, only for a walk with no planned route
+        // (the planned route always wins).
         if ((int) ($tweaks['recordings'] ?? 0) === 1) {
             try {
                 $query = $db->getQuery(true)
@@ -131,9 +132,12 @@ class WalksController extends BaseController {
                     continue;
                 }
                 $id = (string) $row->walk_id;
+                if (isset($routes[$id])) {
+                    continue;
+                }
                 $routes[$id]['walked'] = [
                     'gpx_url' => $root . '/images/walk-routes/' . rawurlencode($file),
-                    'page_url' => $page === '' ? null : $page . (strpos($page, '?') === false ? '?' : '&') . 'walk=' . rawurlencode($id) . '&route=walked',
+                    'page_url' => $page === '' ? null : $page . (strpos($page, '?') === false ? '?' : '&') . 'walk=' . rawurlencode($id),
                 ];
             }
         }
