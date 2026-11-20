@@ -106,5 +106,11 @@ check(!AppSignIn::hasScope('bookings', 'footpaths'), 'an old token cannot read f
 check(!AppSignIn::hasScope('bookings footpaths', 'footpaths.write'), 'reading footpaths does not allow writing them');
 check(!AppSignIn::hasScope('bookings footpaths', 'foot'), 'part of a scope name does not count');
 check(!AppSignIn::hasScope('', 'bookings'), 'no scopes allows nothing');
+
+// Sending recorded walk routes (4.5.0).
+check(AppSignIn::hasScope(AppSignIn::SCOPES, 'walkroutes.write'), 'a new token can send a recorded walk route');
+check(!AppSignIn::hasScope('bookings footpaths', 'walkroutes.write'), 'a 4.4.0 token cannot send routes');
+check(!AppSignIn::hasScope(AppSignIn::SCOPES, 'walkroutes'), 'the write scope is not a read scope');
+check(!AppSignIn::hasScope(AppSignIn::SCOPES, 'footpaths.write'), 'new tokens still cannot write footpath records');
 check(!AppSignIn::hasScope('bookings', ''), 'an empty scope is never granted');
 echo "All passed\n";
