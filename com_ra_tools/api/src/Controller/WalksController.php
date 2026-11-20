@@ -16,6 +16,7 @@
  * 14/11/26 RH Created
  * 14/11/26 RH Adds the group's walk types and changed-walk marker from the ra_tweaks settings
  * 18/11/26 RH Adds each walk's uploaded route (ra_tweaks Walk Routes) and its route labels
+ * 20/11/26 RH And the route walked (route_walked): the recording ra_tweaks shows, when recordings are on
  */
 
 namespace Ramblers\Component\Ra_tools\Api\Controller;
@@ -111,6 +112,30 @@ class WalksController extends BaseController {
                 'gpx_url' => $root . '/images/walk-routes/' . rawurlencode($file),
                 'page_url' => $page === '' ? null : $page . (strpos($page, '?') === false ? '?' : '&') . 'walk=' . rawurlencode($id),
             ];
+        }
+
+        // The route walked: the members' recording ra_tweaks shows for the walk.
+        if ((int) ($tweaks['recordings'] ?? 0) === 1) {
+            try {
+                $query = $db->getQuery(true)
+                        ->select([$db->quoteName('walk_id'), $db->quoteName('file')])
+                        ->from($db->quoteName('#__ra_tweaks_walk_recordings'))
+                        ->where($db->quoteName('shown') . ' = 1');
+                $walked = (array) $db->setQuery($query)->loadObjectList();
+            } catch (\Throwable $e) {
+                $walked = [];
+            }
+            foreach ($walked as $row) {
+                $file = basename((string) $row->file);
+                if ($file === '' || !is_file(JPATH_ROOT . '/images/walk-routes/' . $file)) {
+                    continue;
+                }
+                $id = (string) $row->walk_id;
+                $routes[$id]['walked'] = [
+                    'gpx_url' => $root . '/images/walk-routes/' . rawurlencode($file),
+                    'page_url' => $page === '' ? null : $page . (strpos($page, '?') === false ? '?' : '&') . 'walk=' . rawurlencode($id) . '&route=walked',
+                ];
+            }
         }
         return $routes;
     }
