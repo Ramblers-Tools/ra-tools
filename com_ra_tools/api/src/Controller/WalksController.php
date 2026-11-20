@@ -92,17 +92,21 @@ class WalksController extends BaseController {
         if ($page !== '' && !preg_match('#^https?://#i', $page)) {
             $page = $root . '/' . ltrim($page, '/');
         }
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
         try {
-            $db = Factory::getContainer()->get(DatabaseInterface::class);
             $query = $db->getQuery(true)
                     ->select([$db->quoteName('walk_id'), $db->quoteName('file')])
                     ->from($db->quoteName('#__ra_tweaks_walk_routes'));
             $rows = (array) $db->setQuery($query)->loadObjectList();
         } catch (\Throwable $e) {
-            return [];
+            // No planned routes table yet: there may still be recordings.
+            $rows = [];
         }
         $routes = [];
+        // Every walk with a planned route, file or not: a recording is never offered in its place.
+        $planned = [];
         foreach ($rows as $row) {
+            $planned[(string) $row->walk_id] = true;
             $file = basename((string) $row->file);
             if ($file === '' || !is_file(JPATH_ROOT . '/images/walk-routes/' . $file)) {
                 continue;
@@ -132,7 +136,7 @@ class WalksController extends BaseController {
                     continue;
                 }
                 $id = (string) $row->walk_id;
-                if (isset($routes[$id])) {
+                if (isset($planned[$id])) {
                     continue;
                 }
                 $routes[$id]['walked'] = [
