@@ -25,6 +25,7 @@
  * 13/07/26 CV notes added
  * 09/11/26 CB Replaced getDbo with DatabaseInterface
  * 16/11/26 RH eventOrganiser: no debug output when the organiser has no email; message on the event page
+ * 28/11/26 CB contact, emailContact, walkLeader: id read with getInt
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Controller;
@@ -65,7 +66,7 @@ class SystemController extends FormController {
 
     public function contact() {
 // Accept contact id, lookup their email address
-        $id = Factory::getApplication()->input->getCmd('id', '0');
+        $id = Factory::getApplication()->input->getInt('id', 0);
         if ($id == 0) {
             $this->app->enqueueMessage('Sorry, Contact reference not given', 'error');
             $this->setRedirect('index.php?option=com_ra_tools&task=emailform.cancel');
@@ -88,7 +89,7 @@ class SystemController extends FormController {
 
     public function emailContact() {
 // send email to the specified Contact
-        $id = Factory::getApplication()->input->getCmd('id', '0');
+        $id = Factory::getApplication()->input->getInt('id', 0);
         if ($id == 0) {
             $this->app->enqueueMessage('Sorry, Contact reference not given', 'error');
             $this->setRedirect('index.php?option=com_ra_tools&task=emailform.cancel');
@@ -353,7 +354,7 @@ class SystemController extends FormController {
 
     public function walkLeader() {
 // Accept walk id, lookup email address of the leader
-        $id = Factory::getApplication()->input->getCmd('id', '1');
+        $id = Factory::getApplication()->input->getInt('id', 1);
         $callback = 'index.php';
         $sql = 'SELECT u.email ';
         $sql .= 'FROM #__ra_walks AS w ';

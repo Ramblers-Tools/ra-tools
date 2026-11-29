@@ -8,6 +8,7 @@
  * 03/09/26 CB change to showMenus
  * 06/09/26 CB use htmlspecialchars for message output
  * 19/10/26 CB tidy showMenus
+ * 28/11/26 CB MailMan purge/delete buttons use buildTaskButton (POST with token)
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Controller;
@@ -63,7 +64,6 @@ $this->breadcrumbs .= '>' . $this->toolsHelper->buildLink($this->back, 'System R
         $sql .= 'FROM `#__users` ';
         $sql .= ' WHERE block=1';
         $sql .= ' ORDER BY name';
-        $target = 'administrator/index.php?option=com_ra_mailman&task=system.purgeUser&id=';
         $rows = $this->toolsHelper->getRows($sql);
         foreach ($rows as $row) {
             $table->add_item($row->name);
@@ -74,7 +74,8 @@ $this->breadcrumbs .= '>' . $this->toolsHelper->buildLink($this->back, 'System R
             $table->add_item($row->requireReset);
             $table->add_item($row->id);
             if ($this->toolsHelper->isSuperuser()) {
-                $table->add_item($this->toolsHelper->buildButton($target . $row->id, 'Purge', false, 'orange'));
+                $table->add_item($this->toolsHelper->buildTaskButton(
+                                'com_ra_mailman', 'system.purgeUser', 'Purge', ['id' => (int) $row->id], 'orange'));
             } else {
                 $table->add_item($row->id);
             }
@@ -83,8 +84,7 @@ $this->breadcrumbs .= '>' . $this->toolsHelper->buildLink($this->back, 'System R
         $table->generate_table();
         echo count($rows) . ' rows<br>';
         if ((count($rows) > 1) AND ($this->toolsHelper->isSuperuser())) {
-            $target = 'administrator/index.php?option=com_ra_mailman&task=system.purgeAllUsers';
-            echo $this->toolsHelper->buildButton($target, 'Purge All', false, 'red');
+            echo $this->toolsHelper->buildTaskButton('com_ra_mailman', 'system.purgeAllUsers', 'Purge All', [], 'red');
         }
 
         echo $this->toolsHelper->backButton($this->back);
@@ -145,7 +145,8 @@ if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
                 'owner' => 'RA MailMan',
                 'report' => 'administrator/index.php?option=com_ra_mailman&task=reports.showSubscriptionsNoProfile',
                 'button' => 'Delete',
-                'action' => 'administrator/index.php?option=com_ra_mailman&task=system.deleteSubscriptionsNoProfile',
+                'actionOption' => 'com_ra_mailman',
+                'actionTask' => 'system.deleteSubscriptionsNoProfile',
             ];
             $checks['mailman_orphan_lists'] = [
                 'label' => 'MailMan subscriptions without a mailing list',
@@ -153,7 +154,8 @@ if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
                 'owner' => 'RA MailMan',
                 'report' => 'administrator/index.php?option=com_ra_mailman&task=reports.showSubscriptionsNoList',
                 'button' => 'Delete',
-                'action' => 'administrator/index.php?option=com_ra_mailman&task=system.deleteSubscriptionsNoList',
+                'actionOption' => 'com_ra_mailman',
+                'actionTask' => 'system.deleteSubscriptionsNoList',
             ];
             $checks['mailman_orphan_audit'] = [
                 'label' => 'MailMan subscription audit rows without a subscription',
@@ -161,7 +163,8 @@ if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
                 'owner' => 'RA MailMan',
                 'report' => 'administrator/index.php?option=com_ra_mailman&task=reports.showSubscriptionAuditNoSub',
                 'button' => 'Delete',
-                'action' => 'administrator/index.php?option=com_ra_mailman&task=system.deleteSubscriptionAuditNoSub',
+                'actionOption' => 'com_ra_mailman',
+                'actionTask' => 'system.deleteSubscriptionAuditNoSub',
             ];
         }
 
@@ -208,23 +211,15 @@ if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
                 $detailUrl = $check['report'];
                 $table->add_item(is_int($count) && $count > 0
                     ? $this->toolsHelper->buildLink($detailUrl, (string) $count) : (string) $count);
-                if (is_int($count) && $count > 0 && $check['button'] !== '') {
-                    if (isset($check['actionTask'])) {
-                        $actionButton = $this->toolsHelper->buildTaskButton(
-                            'com_ra_tools',
-                            $check['actionTask'],
-                            $check['button'],
-                            [],
-                            'forest'
-                        );
-                    } else {
-                        $actionButton = $this->toolsHelper->buildButton(
-                            $check['action'],
-                            $check['button'],
-                            false,
-                            'lightgreen'
-                        );
-                    }
+                // Repairs write to the database, so they are only offered as POST forms with a token
+                if (is_int($count) && $count > 0 && $check['button'] !== '' && isset($check['actionTask'])) {
+                    $actionButton = $this->toolsHelper->buildTaskButton(
+                        $check['actionOption'] ?? 'com_ra_tools',
+                        $check['actionTask'],
+                        $check['button'],
+                        [],
+                        'forest'
+                    );
                 } else {
                     $actionButton = ' ';
                 }

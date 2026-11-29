@@ -8,6 +8,7 @@
  * @license    GNU General Public License version 2 or later; see LICENSE.txt
  * 20/07/25 CB Publish / Unpublish / Delete
  * 01/08/25 CB show Event details
+ * 28/11/26 CB delete/publish: integer ids, token and permission checks
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Controller;
@@ -47,11 +48,15 @@ class EmailsController extends AdminController {
     }
 
     private function changeState($id, $from, $to) {
+        $id = (int) $id;
         $sql = 'SELECT title, state FROM #__ra_emails WHERE id=' . $id;
         $item = $this->toolsHelper->getItem($sql);
+        if (!$item) {
+            return;
+        }
         $message = '"' . $item->title . '" ';
         if ($item->state == $from) {
-            $sql = 'UPDATE #__ra_emails SET state=' . $to . ' WHERE id=' . $id;
+            $sql = 'UPDATE #__ra_emails SET state=' . (int) $to . ' WHERE id=' . $id;
             $message .= ToolsHelper::stateDescription($to);
         } else {
             Factory::getApplication()->enqueueMessage($message . 'is already ' . ToolsHelper::stateDescription($to));
@@ -62,10 +67,17 @@ class EmailsController extends AdminController {
     }
 
     public function delete() {
-        $primary_keys = $this->input->post->get('cid', array(), 'array');
+        $this->checkToken();
+        if (!$this->app->getIdentity()->authorise('core.delete', 'com_ra_tools')) {
+            throw new \RuntimeException(Text::_('JLIB_APPLICATION_ERROR_DELETE_NOT_PERMITTED'), 403);
+        }
+        $primary_keys = ArrayHelper::toInteger($this->input->post->get('cid', array(), 'array'));
         $sql = 'SELECT title, state FROM #__ra_emails WHERE id=';
         foreach ($primary_keys as $id) {
             $item = $this->toolsHelper->getItem($sql . $id);
+            if (!$item) {
+                continue;
+            }
             $message = '"' . $item->title . '" ';
 
             if ($item->state == 0) {
@@ -96,7 +108,11 @@ class EmailsController extends AdminController {
     }
 
     public function publish() {
-        $primary_keys = $this->input->post->get('cid', array(), 'array');
+        $this->checkToken();
+        if (!$this->app->getIdentity()->authorise('core.edit.state', 'com_ra_tools')) {
+            throw new \RuntimeException(Text::_('JLIB_APPLICATION_ERROR_EDITSTATE_NOT_PERMITTED'), 403);
+        }
+        $primary_keys = ArrayHelper::toInteger($this->input->post->get('cid', array(), 'array'));
 
         switch ($this->task) {
             case 'publish':

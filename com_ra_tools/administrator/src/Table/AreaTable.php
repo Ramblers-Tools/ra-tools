@@ -3,6 +3,7 @@
 /**
  * 21/04/25 CB remove Ra_toolsHelper
  * 21/11/26 CB instantiating table class updated for Joomla 6
+ * 27/11/26 CB new record: code upper case
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Table;
@@ -190,7 +191,9 @@ class AreaTable extends Table implements VersionableTableInterface, TaggableTabl
             $this->ordering = self::getNextOrder();
         }
 
-
+        if (empty($this->id)) {
+            $this->code = strtoupper(trim((string) $this->code));
+        }
 
         return parent::check();
     }

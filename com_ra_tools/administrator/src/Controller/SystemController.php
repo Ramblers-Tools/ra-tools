@@ -13,6 +13,9 @@
  * 08/08/25 CB mailman / ra_mail_lists / emails_outstanding
  * 19/04/26 CB resetHitCounters
  * 09/11/26 CB remove hard-code API key
+ * 26/11/26 CB test uses TokenHelper
+ * 28/11/26 CB test: round-trip validation of TokenHelper with 5 sets of test values
+ * 29/11/26 CB remove unused showLists and showLiteral
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Controller;
@@ -28,6 +31,7 @@ use Joomla\CMS\Router\Route;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use Ramblers\Component\Ra_events\Site\Helpers\EventsHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\SchemaHelper;
+use Ramblers\Component\Ra_tools\Site\Helpers\TokenHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHtml;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsTable;
@@ -267,13 +271,6 @@ class SystemController extends FormController {
         echo $this->toolsHelper->backButton($target);
     }
 
-    public function createUsergroup($component) {
-        $component = $this->app->input->getWord('component', '');
-        $sql = 'INSERT INTO #__usergroup (name,parent_id) ';
-        $sql .= '("' . $component . '","1")';
-        $item = $this->toolsHelper->executeCommand($sql);
-    }
-
     private function deleteFile($target) {
         echo "deleting file $target<br>";
     }
@@ -364,35 +361,6 @@ class SystemController extends FormController {
         echo $this->toolsHelper->backButton($this->back);
     }
 
-    private function showLists() {
-        $user_id = Factory::getApplication()->getIdentity()->id;
-        $sql = ' FROM #__ra_mail_lists AS l ';
-        $sql .= 'INNER JOIN #__ra_mail_subscriptions AS s ON s.list_id = l.id ';
-        $sql .= 'WHERE s.user_id=' . $user_id;
-        $count = $this->toolsHelper->getValue('SELECT COUNT(*)' . $sql);
-        if ($count > 0) {
-            echo '<b>You are an Author for the following list';
-            if ($count > 1) {
-                echo 's';
-            }
-            echo ':</b><br>' . PHP_EOL;
-            echo '<ul>' . PHP_EOL;
-            $rows = $this->toolsHelper->getRows('SELECT l.name' . $sql);
-            foreach ($rows as $row) {
-                echo '<li>' . $row->name . '</li>' . PHP_EOL;
-            }
-            echo '</ul>' . PHP_EOL;
-        }
-    }
-
-    private function showLiteral($value) {
-        if ($value) {
-            return '<img src="/media/com_ra_tools/tick.png" width="20" height="20">' . 'Permitted';
-        } else {
-            return '<img src="/media/com_ra_tools/cross.png" width="20" height="20">' . 'Denied';
-        }
-    }
-
     public function showUsers() {
         if (!$this->toolsHelper->isSuperuser()) {
             echo 'Access only permitted for Superusers';
@@ -427,25 +395,104 @@ class SystemController extends FormController {
         echo $this->toolsHelper->backButton('administrator/index.php?option=com_ra_tools&task=system.AccessWizard');
     }
 
+    /**
+     * Temporary validation of TokenHelper. Running it on a site also creates
+     * the token secret key in #__ra_control if it is not yet present.
+     *
+     * Each set of test values is encoded and decoded several times, and the
+     * decoded values are compared with the input values.
+     */
     public function test() {
-        $event_id = 123;
-        echo 'encoding token<br>';
-        $token = $this->toolsHelper->encodeToken(0, 21, $event_id);
-
-        if ($token === false) {
-            echo 'encodeToken failed: ' . $this->toolsHelper->error . '<br>';
+        ToolBarHelper::title('TokenHelper validation');
+        if (!$this->toolsHelper->isSuperuser()) {
+            echo 'Access only permitted for Superusers<br>';
             return;
         }
 
-        echo $token . '<br>';
-        $data = $this->toolsHelper->decodeToken($token);
+        $currentUserId = (int) Factory::getApplication()->getIdentity()->id;
+        $rounds = 5;
 
-        if ($data === false) {
-            echo 'decodeToken failed: ' . $this->toolsHelper->error . '<br>';
+        // user_id, function_code, reference_id, extra_id
+        // A user_id of zero is replaced by the current user's id
+        $testSets = [
+            'Typical event booking' => [123, '21', 4567, 0],
+            'Current user (user_id zero), single-digit function code' => [0, '5', 1, 0],
+            'Single-digit values' => [1, '01', 9, 7],
+            'Extra id in use' => [98765, '42', 13579, 24680],
+            'Largest 32-bit values' => [2147483647, '99', 2147483647, 2147483647],
+        ];
+
+        $tokenHelper = new TokenHelper;
+        $key = $tokenHelper->loadTokenKey();
+        if ($key === false) {
+            echo '<b>Unable to load or create the token key:</b> '
+            . htmlspecialchars((string) $tokenHelper->error, ENT_QUOTES, 'UTF-8') . '<br>';
             return;
         }
+        echo 'Token key is present in #__ra_control<br><br>';
 
-        var_dump($data);
+        $table = new ToolsTable();
+        $table->add_header('Test,Round,Input (user / function / reference / extra),Token length,'
+                . 'Decoded (user / function / reference / extra / days),Result');
+        $passed = 0;
+        $failed = 0;
+
+        foreach ($testSets as $label => [$userId, $functionCode, $referenceId, $extraId]) {
+            $expected = [
+                'user_id' => $userId === 0 ? $currentUserId : $userId,
+                'function_code' => str_pad($functionCode, 2, '0', STR_PAD_LEFT),
+                'reference_id' => $referenceId,
+                'extra_id' => $extraId,
+            ];
+            $tokens = [];
+
+            for ($round = 1; $round <= $rounds; $round++) {
+                $problems = [];
+                $decodedText = '';
+                $token = $tokenHelper->encodeToken($userId, $functionCode, $referenceId, $extraId);
+
+                if ($token === false) {
+                    $problems[] = 'encode failed: ' . $tokenHelper->error;
+                } else {
+                    // A fresh nonce is used each time, so no two tokens should be the same
+                    if (in_array($token, $tokens, true)) {
+                        $problems[] = 'token repeated';
+                    }
+                    $tokens[] = $token;
+
+                    $data = $tokenHelper->decodeToken($token);
+                    if ($data === false) {
+                        $problems[] = 'decode failed';
+                    } else {
+                        $decodedText = $data->user_id . ' / ' . $data->function_code . ' / '
+                                . $data->reference_id . ' / ' . $data->extra_id . ' / ' . $data->num_days;
+                        foreach ($expected as $field => $value) {
+                            if ($data->$field !== $value) {
+                                $problems[] = $field . ' mismatch';
+                            }
+                        }
+                        if ($data->num_days !== 0) {
+                            $problems[] = 'num_days is ' . $data->num_days;
+                        }
+                    }
+                }
+
+                $problems === [] ? $passed++ : $failed++;
+                $table->add_item($round === 1 ? htmlspecialchars($label, ENT_QUOTES, 'UTF-8') : '');
+                $table->add_item($round);
+                $table->add_item($expected['user_id'] . ' / ' . $expected['function_code'] . ' / '
+                        . $referenceId . ' / ' . $extraId);
+                $table->add_item($token === false ? '' : strlen($token));
+                $table->add_item($decodedText);
+                $table->add_item($problems === [] ? 'Pass'
+                        : '<b>FAIL</b>: ' . htmlspecialchars(implode(', ', $problems), ENT_QUOTES, 'UTF-8'));
+                $table->generate_line();
+            }
+        }
+        $table->generate_table();
+
+        echo '<br><b>' . $passed . ' passed, ' . $failed . ' failed</b> ('
+        . count($testSets) . ' test sets, ' . $rounds . ' rounds each)<br>';
     }
 
     public function updateSites() {

@@ -27,6 +27,11 @@
  * 09/11/26 CB moved lookupApikey to JsonHelper
  * 20/11/26 Delete reference to email_log_level
  * 22/11/26 CB added canUpdate
+ * 26/11/26 CB moved encodeToken, decodeToken and their dependencies to TokenHelper
+ * 26/11/26 CB executeCommand: table prefix from the database, not Factory::getConfig (J7)
+ * 28/11/26 CB quote values in buildGroups (no longer static), countGroupFollowers, expandArea,
+ *             getNearestOrganisations, getVersions, lookupArea, lookupGroup, lookupUser
+ * 28/11/26CB  resequence function in alpha order, add iconTaskButton, include RA Treasurer in showAccess
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -216,6 +221,120 @@ class ToolsHelper {
 
      */
 
+    static function buildError($ExistingMessage, $NewMessage) {
+        if ($ExistingMessage == "") {
+            return $NewMessage;
+        } else {
+            return ($ExistingMessage . ", " . $NewMessage);
+        }
+    }
+
+    function buildGroups($parameter) {
+//      Builds string suitable for a database query,
+//      If single group is given, returns
+///      = 'G001'
+//      If multiple groups are given, returns them in format:
+//      IN ('GG01,'GG02') etc
+        if (strlen($parameter) == 2) {
+            return "LIKE " . $this->quote($parameter . '%') . " ";
+        } else {
+            if (strpos($parameter, ",") === false) {
+                return "= " . $this->quote($parameter) . " ";
+            } else {
+                $groups = array_map(fn($group) => $this->quote(trim($group)), explode(",", $parameter));
+                return "IN (" . implode(',', $groups) . ")";
+            }
+        }
+    }
+
+    static function buildLink($url, $text, $newWindow = 0, $class = "") {
+        // If called for an internal link, URL should start with a leading /
+        // If ommitted, a / is added
+        $q = chr(34);
+        $out = PHP_EOL . "<a ";
+//        echo "BuildLink: url = $url, substr=" . substr($url, 0, 4) . ", text=$text, root=" . Uri::root() . "<br>";
+        if (!$class == "") {
+            $out .= "class=" . $q . $class . $q;
+        }
+        $out .= " href=" . $q;
+        //       echo substr($url, 0, 14);
+        if ((substr($url, 0, 14) == 'administrator/') || (substr($url, 0, 10) == 'index.php?')) {
+            $out .= '/';
+        }
+        $out .= $url . $q;
+        if ($newWindow) {
+            $out .= " target = " . $q . "_blank" . $q;
+        } else {
+            $out .= " target = " . $q . "_self" . $q;
+        }
+        $out .= ">";
+        if ($text == "")
+            $out .= $url;
+        else
+            $out .= $text;
+        $out .= "</a>" . PHP_EOL;
+//        echo "BuildLink: output = $out";
+        return $out;
+    }
+
+    function buildLinkRoute($mode, $gpx, $folder = "", $class = "") {
+
+        if ($folder == "") {
+            $app = Factory::getApplication();
+            $params = $app->getParams();
+            $folder = $params->get('routes') . "/";
+        } else {
+            $path = $folder . "/";
+        }
+
+        if ($mode == "I") {   // Image link required
+            $target = "index.php?option = com_ra_tools&task = misc.showRoute&gpx = ";
+            $target .= $folder . "/" . $gpx;
+// Factory::getApplication()->enqueueMessage("target before is " . $target, 'info');
+// Spaces and forwards slashes are stripped out, but replaced in
+// the Controller routes.showRoute
+            $target2 = str_replace("/", "xFz", $target);
+            $target2 = str_replace(" ", "qHj", $target2);
+// Factory::getApplication()->enqueueMessage("target after is " . $target2, 'info');
+            return $this->imageButton("I", $target2, true);
+        } else {
+            $target = $folder . $gpx;
+            if ($mode == "D") {  // Download link
+                return $this->imageButton("D", $target, true);
+            } else {
+                return $this->buildLink($target, $gpx, 1, $class);
+            }
+        }
+    }
+
+    /**
+     * Build the query for search from the search columns
+     *
+     * @param    string        $searchWord        Search for this text
+
+     * @param    string        $searchColumns    The columns in the DB to search for
+     *
+     * @return    string        $query            Append the search to this query
+     */
+    public static function buildSearchQuery($searchWord, $searchColumns, $query) {
+        if (stripos($searchWord, 'id:') === 0) {
+            $query->where('a.id = ' . (int) substr($searchWord, 3));
+            return $query;
+        }
+
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $where = array();
+
+        foreach ($searchColumns as $i => $searchColumn) {
+            $where[] = $db->qn(trim($searchColumn)) . ' LIKE ' . $db->q('%' . $db->escape($searchWord, true) . '%');
+        }
+        if (!empty($where)) {
+            $query->where('(' . implode(' OR ', $where) . ')');
+        }
+
+        return $query;
+    }
+
     /**
      * Generate a POST form button to invoke a Joomla controller task.
      *
@@ -348,8 +467,42 @@ class ToolsHelper {
         return $html;
     }
 
+    static function canDo($component) {
+        // 10/10/24 CB this is not used in component com_ra_tools - probably redundant
+        // 03/12/24 CB this is not used in component com_ra_events
+        // if (Factory::getApplication()->loadIdentity()->authorise('core.create', $component)) {
+        if (Factory::getApplication()->getSession()->get('user')->authorise('core.create', $component)) {
+            return true;
+        } else {
+            return "Sorry, you don't have access permission for " . $component;
+        }
+    }
+
     public function canUpdate(string $component): bool {
         return Factory::getApplication()->getIdentity()->authorise('core.manage', $component);
+    }
+
+    /**
+     * Gets the edit permission for an user
+     *
+     * @param   string  $component  The component asset name
+     *
+     * @param   mixed  $item  The item
+     *
+     * @return  bool
+     */
+    public static function canUserEdit($component, $item) {
+        $user = Factory::getApplication()->getIdentity();
+
+        if (empty($item->id)) {
+            return $user->authorise('core.create', $component);
+        }
+
+        if ($user->authorise('core.edit', $component)) {
+            return true;
+        }
+
+        return isset($item->created_by) && (int) $item->created_by === (int) $user->id && $user->authorise('core.edit.own', $component);
     }
 
     private function checkUsergroup(string $component): bool {
@@ -386,67 +539,121 @@ class ToolsHelper {
         return $html;
     }
 
-    private function getEmailAssetRoot() {
-        $root = trim((string) Uri::root());
-
-        if (!preg_match('#^https?://#i', $root)) {
-            $config = Factory::getConfig();
-            $root = $config ? trim((string) $config->get('live_site')) : '';
-        }
-
-        return rtrim($this->collapseDuplicatedAbsoluteUrls($root), '/') . '/';
+    function countFutureEvents($type_id) {
+// find the number of future, active Event of the specified type
+        $sql = "SELECT count(id) as num ";
+        $sql .= "from #__ra_events ";
+        $sql .= "WHERE datediff(event_date, CURRENT_DATE) >=0 ";
+        $sql .= "AND state=1 ";
+        $sql .= "AND event_type_id=" . $type_id;
+        return $this->getValue($sql);
     }
 
-    private function getHostFromUrl($url) {
-        $host = parse_url($url, PHP_URL_HOST);
-
-        return is_string($host) ? strtolower($host) : '';
+    public function countGroupFollowers($code) {
+        // Finds number of walk/followers for given Area or Group
+        $sql = 'SELECT COUNT(p.id) FROM #__ra_profiles as p ';
+        $sql .= 'INNER JOIN #__ra_walks_follow AS f ON f.user_id = p.id ';
+        $sql .= 'INNER JOIN #__ra_walks AS w ON w.id = f.walk_id ';
+        $sql .= 'WHERE w.group_code ';
+        if (strlen($code) == 2) {
+            $sql .= "LIKE " . $this->quote($code . '%') . " ";
+        } else {
+            $sql .= "= " . $this->quote($code) . " ";
+        }
+//        $sql .= "GROUP BY p.id ";
+        return $this->getValue($sql);
     }
 
-    private function extractLocalEmailImagePath($src) {
-        $src = trim($this->collapseDuplicatedAbsoluteUrls((string) $src));
+    static function convert_from_ASCII($token) {
 
-        if ($src === '' || preg_match('#^(?:data:|cid:|mailto:|tel:|#)#i', $src)) {
-            return '';
+        $max = (strlen($token) / 3);
+//        echo strlen($token) . $max . '<br>.';
+        $new = '';
+        $pointer = 0;
+        for ($i = 0; $i < $max; $i++) {
+//            echo '->' . substr($token, $pointer, 3) . ' = ';
+            $temp = chr(substr($token, $pointer, 3));
+//            echo $temp . '/';
+            $new .= chr(substr($token, $pointer, 3));
+//            echo ' ' . $new;
+//            echo '<br>';
+            $pointer = $pointer + 3;
         }
-
-        if (preg_match('#^/?images/#i', $src)) {
-            return ltrim($src, '/');
-        }
-
-        if (!preg_match('#/((?:[^/"\'>\s]+/)*images/[^"\'>\s]+)#i', $src, $path_match)) {
-            return '';
-        }
-
-        $root_host = $this->getHostFromUrl($this->getEmailAssetRoot());
-        $src_host = $this->getHostFromUrl($src);
-        $has_nested_host = preg_match('#^https?://[^/"\'>\s]+/(?:https?://|[^/"\'>\s]+\.[^/"\'>\s]+/)#i', $src);
-
-        if (!$has_nested_host && $src_host !== $root_host) {
-            return '';
-        }
-
-        return preg_replace('#^(?:[^/]+/)*?(images/)#i', '$1', $path_match[1]);
+        return $new;
     }
 
-    public function makeEmailImageUrlsAbsolute($body) {
-        $root = $this->getEmailAssetRoot();
-        $body = $this->collapseDuplicatedAbsoluteUrls($body);
+    static function convert_to_ASCII($name) {
+        $new = '';
+//        echo strlen($name) . '<br>.';
+        for ($i = 0; $i < (strlen($name)); $i++) {
+//            echo '->' . substr($name, $i, 1) . ' = ';
+            $token = ord(substr($name, $i, 1));
+//            echo $token . '/';
+            $new .= str_pad($token, 3, "0", STR_PAD_LEFT);
+//            echo ' ' . $new;
+//            echo '<br>';
+        }
+        return $new;
+    }
 
-        return preg_replace_callback('/(<img\b[^>]*\bsrc=)(["\'])([^"\']+)(\2)/i', function ($matches) use ($root) {
-            $src = trim($this->collapseDuplicatedAbsoluteUrls($matches[3]));
-            $local_path = $this->extractLocalEmailImagePath($src);
+    function createAuditRecord($field_name, $old_value, $new_value, $object_id, $table) {
+//        echo "Helper::createAudit:$table - $field_name: id=$object_id ,$old_value -> $new_value <br>";
+        if (trim($old_value) == trim($new_value)) {
 
-            if ($local_path !== '') {
-                return $matches[1] . $matches[2] . $root . ltrim($local_path, '/') . $matches[4];
+        } else {
+            if (trim($old_value) == "") {
+                $record_type = "A";
+                $field_value = $new_value;
+            } else {
+                if (trim($new_value) == "") {
+                    $record_type = "D";
+                    $field_value = $old_value;
+                } else {
+                    $record_type = "U";
+                    $field_value = $old_value . "->" . $new_value;
+                }
             }
 
-            if ($src === '' || preg_match('#^(?:[a-z][a-z0-9+.-]*:|//|#)#i', $src)) {
-                return $matches[1] . $matches[2] . $src . $matches[4];
+            $sql = "INSERT INTO #__" . $table . "_audit ( ";
+            $sql .= "date_amended,";
+            $sql .= "object_id,";
+            $sql .= "field_name,";
+            $sql .= "record_type,";
+            $sql .= "field_value) Values (";
+            $sql .= "'" . date("Y") . "-" . date("m") . "-" . date("d") . " ";
+            $sql .= date("H") . ":" . date("i") . ":" . date("s") . "',";
+            $sql .= (INT) $object_id . ",";
+            $sql .= "'" . $this->db->quote($field_name) . "',";
+            $sql .= "'" . $this->db->quote($record_type) . "',";
+//      $sql .= "'" & gTool.CheckApostrophy(Left$(strFieldValue, 100)) & "',"
+            if (strpos($field_value, "'") > 0) {
+//             echo chr(92) . "|" ;
+                $sql .= "'" . substr($field_value, 0, strpos($field_value, "'"));
+                $sql .= "|";
+                $sql .= substr($field_value, strpos($field_value, "'") + 1) . "')";
+            } else {
+                $sql .= "'" . HTMLSpecialChars($field_value) . "')";
             }
+//            echo "DatabaseAccess; CreateAuditRecord $sql<br>";
+            if ($this->executeCommand($sql)) {
+                $this->message = "CreateAudit: Updated $field_name for record $object_id in table $table: old=" . $old_value . ", new=" . $new_value;
+                return 1;
+            } else {
+                $this->message .= "<br>$sql";
+                return 1;
+            }
+        }
+    }
 
-            return $matches[1] . $matches[2] . $root . ltrim($src, '/') . $matches[4];
-        }, $body);
+    public function createLog($sub_system, $record_type, $ref, $message) {
+        $sql = "INSERT INTO #__ra_logfile (`log_date`, `sub_system`, `record_type`, `ref`, `message`) VALUES ";
+        $sql .= "(CURRENT_TIMESTAMP";
+        $sql .= ',' . $this->db->quote($sub_system);
+        $sql .= ',' . $this->db->quote($record_type);
+        $sql .= ',' . $this->db->quote(substr($ref, 0, 10));
+        $sql .= ',' . $this->db->quote($message) . ')';
+        echo "Helper::createLog: $sql<br>";
+        $this->executeCommand($sql);
     }
 
     private function embedLocalEmailImages($body, &$inline_images, &$inline_debug) {
@@ -495,611 +702,8 @@ class ToolsHelper {
         }, $body);
     }
 
-    private function findEmailImagePath($relative_path) {
-        $relative_path = ltrim($relative_path, '/');
-        $paths = [
-            JPATH_ROOT . '/' . $relative_path,
-            dirname(JPATH_ROOT) . '/' . $relative_path,
-            JPATH_ROOT . '/public_html/' . $relative_path,
-            dirname(JPATH_ROOT) . '/public_html/' . $relative_path,
-        ];
-
-        foreach ($paths as $path) {
-            if (file_exists($path)) {
-                return $path;
-            }
-        }
-
-        return '';
-    }
-
-    static function buildError($ExistingMessage, $NewMessage) {
-        if ($ExistingMessage == "") {
-            return $NewMessage;
-        } else {
-            return ($ExistingMessage . ", " . $NewMessage);
-        }
-    }
-
-    static function buildGroups($parameter) {
-//      Builds string suitable for a database query,
-//      If single group is given, returns
-///      = 'G001'
-//      If multiple groups are given, returns them in format:
-//      IN ('GG01,'GG02') etc
-        if (strlen($parameter) == 2) {
-            return "LIKE '" . $parameter . "%' ";
-        } else {
-            if (strpos($parameter, ",") === false) {
-                return "= '" . $parameter . "' ";
-            } else {
-                $groups = explode(",", $parameter);
-                $this->group_list = "";
-                foreach ($groups as $group) {
-                    $this->group_list .= "'" . $group . "',";
-                }
-// Remove trailing comma
-                return "IN (" . substr($this->group_list, 0, (strlen($this->group_list) - 1)) . ")";
-            }
-        }
-    }
-
-    static function buildLink($url, $text, $newWindow = 0, $class = "") {
-        // If called for an internal link, URL should start with a leading /
-        // If ommitted, a / is added
-        $q = chr(34);
-        $out = PHP_EOL . "<a ";
-//        echo "BuildLink: url = $url, substr=" . substr($url, 0, 4) . ", text=$text, root=" . Uri::root() . "<br>";
-        if (!$class == "") {
-            $out .= "class=" . $q . $class . $q;
-        }
-        $out .= " href=" . $q;
-        //       echo substr($url, 0, 14);
-        if ((substr($url, 0, 14) == 'administrator/') || (substr($url, 0, 10) == 'index.php?')) {
-            $out .= '/';
-        }
-        $out .= $url . $q;
-        if ($newWindow) {
-            $out .= " target = " . $q . "_blank" . $q;
-        } else {
-            $out .= " target = " . $q . "_self" . $q;
-        }
-        $out .= ">";
-        if ($text == "")
-            $out .= $url;
-        else
-            $out .= $text;
-        $out .= "</a>" . PHP_EOL;
-//        echo "BuildLink: output = $out";
-        return $out;
-    }
-
-    function buildLinkRoute($mode, $gpx, $folder = "", $class = "") {
-
-        if ($folder == "") {
-            $app = Factory::getApplication();
-            $params = $app->getParams();
-            $folder = $params->get('routes') . "/";
-        } else {
-            $path = $folder . "/";
-        }
-
-        if ($mode == "I") {   // Image link required
-            $target = "index.php?option = com_ra_tools&task = misc.showRoute&gpx = ";
-            $target .= $folder . "/" . $gpx;
-// Factory::getApplication()->enqueueMessage("target before is " . $target, 'info');
-// Spaces and forwards slashes are stripped out, but replaced in
-// the Controller routes.showRoute
-            $target2 = str_replace("/", "xFz", $target);
-            $target2 = str_replace(" ", "qHj", $target2);
-// Factory::getApplication()->enqueueMessage("target after is " . $target2, 'info');
-            return $this->imageButton("I", $target2, true);
-        } else {
-            $target = $folder . $gpx;
-            if ($mode == "D") {  // Download link
-                return $this->imageButton("D", $target, true);
-            } else {
-                return $this->buildLink($target, $gpx, 1, $class);
-            }
-        }
-    }
-
-    /**
-     * Build the query for search from the search columns
-     *
-     * @param    string        $searchWord        Search for this text
-
-     * @param    string        $searchColumns    The columns in the DB to search for
-     *
-     * @return    string        $query            Append the search to this query
-     */
-    public static function buildSearchQuery($searchWord, $searchColumns, $query) {
-        if (stripos($searchWord, 'id:') === 0) {
-            $query->where('a.id = ' . (int) substr($searchWord, 3));
-            return $query;
-        }
-
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $where = array();
-
-        foreach ($searchColumns as $i => $searchColumn) {
-            $where[] = $db->qn(trim($searchColumn)) . ' LIKE ' . $db->q('%' . $db->escape($searchWord, true) . '%');
-        }
-        if (!empty($where)) {
-            $query->where('(' . implode(' OR ', $where) . ')');
-        }
-
-        return $query;
-    }
-
-    static function canDo($component) {
-        // 10/10/24 CB this is not used in component com_ra_tools - probably redundant
-        // 03/12/24 CB this is not used in component com_ra_events
-        // if (Factory::getApplication()->loadIdentity()->authorise('core.create', $component)) {
-        if (Factory::getApplication()->getSession()->get('user')->authorise('core.create', $component)) {
-            return true;
-        } else {
-            return "Sorry, you don't have access permission for " . $component;
-        }
-    }
-
-    /**
-     * Gets the edit permission for an user
-     *
-     * @param   string  $component  The component asset name
-     *
-     * @param   mixed  $item  The item
-     *
-     * @return  bool
-     */
-    public static function canUserEdit($component, $item) {
-        $user = Factory::getApplication()->getIdentity();
-
-        if (empty($item->id)) {
-            return $user->authorise('core.create', $component);
-        }
-
-        if ($user->authorise('core.edit', $component)) {
-            return true;
-        }
-
-        return isset($item->created_by) && (int) $item->created_by === (int) $user->id && $user->authorise('core.edit.own', $component);
-    }
-
-    static function convert_to_ASCII($name) {
-        $new = '';
-//        echo strlen($name) . '<br>.';
-        for ($i = 0; $i < (strlen($name)); $i++) {
-//            echo '->' . substr($name, $i, 1) . ' = ';
-            $token = ord(substr($name, $i, 1));
-//            echo $token . '/';
-            $new .= str_pad($token, 3, "0", STR_PAD_LEFT);
-//            echo ' ' . $new;
-//            echo '<br>';
-        }
-        return $new;
-    }
-
-    static function convert_from_ASCII($token) {
-
-        $max = (strlen($token) / 3);
-//        echo strlen($token) . $max . '<br>.';
-        $new = '';
-        $pointer = 0;
-        for ($i = 0; $i < $max; $i++) {
-//            echo '->' . substr($token, $pointer, 3) . ' = ';
-            $temp = chr(substr($token, $pointer, 3));
-//            echo $temp . '/';
-            $new .= chr(substr($token, $pointer, 3));
-//            echo ' ' . $new;
-//            echo '<br>';
-            $pointer = $pointer + 3;
-        }
-        return $new;
-    }
-
-    public function countGroupFollowers($code) {
-        // Finds number of walk/followers for given Area or Group
-        $sql = 'SELECT COUNT(p.id) FROM #__ra_profiles as p ';
-        $sql .= 'INNER JOIN #__ra_walks_follow AS f ON f.user_id = p.id ';
-        $sql .= 'INNER JOIN #__ra_walks AS w ON w.id = f.walk_id ';
-        $sql .= 'WHERE w.group_code ';
-        if (strlen($code) == 2) {
-            $sql .= "like'" . $code . "%' ";
-        } else {
-            $sql .= "='" . $code . "' ";
-        }
-//        $sql .= "GROUP BY p.id ";
-        return $this->getValue($sql);
-    }
-
-    function countFutureEvents($type_id) {
-// find the number of future, active Event of the specified type
-        $sql = "SELECT count(id) as num ";
-        $sql .= "from #__ra_events ";
-        $sql .= "WHERE datediff(event_date, CURRENT_DATE) >=0 ";
-        $sql .= "AND state=1 ";
-        $sql .= "AND event_type_id=" . $type_id;
-        return $this->getValue($sql);
-    }
-
-    function createAuditRecord($field_name, $old_value, $new_value, $object_id, $table) {
-//        echo "Helper::createAudit:$table - $field_name: id=$object_id ,$old_value -> $new_value <br>";
-        if (trim($old_value) == trim($new_value)) {
-
-        } else {
-            if (trim($old_value) == "") {
-                $record_type = "A";
-                $field_value = $new_value;
-            } else {
-                if (trim($new_value) == "") {
-                    $record_type = "D";
-                    $field_value = $old_value;
-                } else {
-                    $record_type = "U";
-                    $field_value = $old_value . "->" . $new_value;
-                }
-            }
-
-            $sql = "INSERT INTO #__" . $table . "_audit ( ";
-            $sql .= "date_amended,";
-            $sql .= "object_id,";
-            $sql .= "field_name,";
-            $sql .= "record_type,";
-            $sql .= "field_value) Values (";
-            $sql .= "'" . date("Y") . "-" . date("m") . "-" . date("d") . " ";
-            $sql .= date("H") . ":" . date("i") . ":" . date("s") . "',";
-            $sql .= $object_id . ",";
-            $sql .= "'" . $field_name . "',";
-            $sql .= "'" . $record_type . "',";
-//      $sql .= "'" & gTool.CheckApostrophy(Left$(strFieldValue, 100)) & "',"
-            if (strpos($field_value, "'") > 0) {
-//             echo chr(92) . "|" ;
-                $sql .= "'" . substr($field_value, 0, strpos($field_value, "'"));
-                $sql .= "|";
-                $sql .= substr($field_value, strpos($field_value, "'") + 1) . "')";
-            } else {
-                $sql .= "'" . HTMLSpecialChars($field_value) . "')";
-            }
-//            echo "DatabaseAccess; CreateAuditRecord $sql<br>";
-            if ($this->executeCommand($sql)) {
-                $this->message = "CreateAudit: Updated $field_name for record $object_id in table $table: old=" . $old_value . ", new=" . $new_value;
-                return 1;
-            } else {
-                $this->message .= "<br>$sql";
-                return 1;
-            }
-        }
-    }
-
-    /*
-      This function takes four parameters:
-      $user_id refers to the id of the record in #_users for a particular User
-      $function_code is a two digit code
-      $reference_id refers to the id of a project-specific table
-      $extra_id is included for future proofing
-
-      It returns a securely encrypted string of ASCII characters that encapsulate the four input
-      values, plus the date of encryption
-
-      If the value supplied for user_id is zero, the function uses the value of the current user
-     */
-
-    public function encodeToken($user_id, $function_code, $reference_id, $extra_id = 0) {
-        $userId = (int) $user_id;
-
-        if ($userId === 0) {
-            $userId = (int) Factory::getApplication()->getIdentity()->id;
-        }
-
-        $plaintext = $this->buildCompactTokenPayload(
-                str_pad((string) $function_code, 2, '0', STR_PAD_LEFT),
-                $userId,
-                (int) $reference_id,
-                (int) $extra_id,
-                time()
-        );
-
-        if ($plaintext === false) {
-            return false;
-        }
-
-        $key = $this->loadTokenKey();
-
-        if ($key === false) {
-            return false;
-        }
-
-        if (function_exists('sodium_crypto_secretbox')) {
-            $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-            $ciphertext = sodium_crypto_secretbox($plaintext, $nonce, $key);
-            return $this->base64UrlEncode('S' . $nonce . $ciphertext);
-        }
-
-        if (function_exists('openssl_encrypt')) {
-            $nonce = random_bytes(12);
-            $tag = '';
-            $ciphertext = openssl_encrypt($plaintext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag);
-
-            if ($ciphertext === false) {
-                $this->error = 'Unable to encrypt token payload';
-                return false;
-            }
-
-            return $this->base64UrlEncode('O' . $nonce . $tag . $ciphertext);
-        }
-
-        $this->error = 'No supported encryption extension available';
-        return false;
-    }
-
-    public function decodeToken($token) {
-        /*
-          This takes as input an string of ASCII characters that has been created
-          by function encode.
-
-          It returns a standard Joomla object with five constituents:
-          user_id
-          function_code
-          reference_id
-          extra_id
-          num_days - integer for the number of days that have elapsed since the
-          token was generated
-
-          If for any reason it cannot decrypt the token, it will return false
-         */
-
-        if (!is_string($token) || trim($token) === '') {
-            return false;
-        }
-
-        $binary = $this->base64UrlDecode($token);
-
-        if ($binary === false || strlen($binary) < 2) {
-            return false;
-        }
-
-        $key = $this->loadTokenKey(false);
-
-        if ($key === false) {
-            return false;
-        }
-
-        $method = substr($binary, 0, 1);
-        $payload = substr($binary, 1);
-        $plaintext = false;
-
-        if ($method === 'S' && function_exists('sodium_crypto_secretbox_open')) {
-            if (strlen($payload) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
-                return false;
-            }
-
-            $nonce = substr($payload, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-            $ciphertext = substr($payload, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-            $plaintext = sodium_crypto_secretbox_open($ciphertext, $nonce, $key);
-        } elseif ($method === 'O' && function_exists('openssl_decrypt')) {
-            if (strlen($payload) <= 28) {
-                return false;
-            }
-
-            $nonce = substr($payload, 0, 12);
-            $tag = substr($payload, 12, 16);
-            $ciphertext = substr($payload, 28);
-            $plaintext = openssl_decrypt($ciphertext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag);
-        }
-
-        if ($plaintext === false) {
-            return false;
-        }
-
-        $details = $this->parseCompactTokenPayload($plaintext);
-
-        if ($details === false) {
-            return false;
-        }
-
-        $result = new CMSObject;
-        $result->user_id = (int) $details->user_id;
-        $result->function_code = (string) $details->function_code;
-        $result->reference_id = (int) $details->reference_id;
-        $result->extra_id = (int) $details->extra_id;
-        $result->num_days = max(0, (int) floor((time() - (int) $details->issued_at) / 86400));
-
-        return $result;
-    }
-
-    private function buildCompactTokenPayload($functionCode, $userId, $referenceId, $extraId, $issuedAt) {
-        $segments = array(
-            $this->encodeTokenSegment($userId),
-            $this->encodeTokenSegment($referenceId),
-            $this->encodeTokenSegment($extraId),
-            $this->encodeTokenSegment($issuedAt),
-        );
-
-        foreach ($segments as $segment) {
-            if ($segment === false) {
-                $this->error = 'Unable to encode token payload';
-                return false;
-            }
-        }
-
-        return (string) $functionCode . implode('', $segments);
-    }
-
-    private function encodeTokenSegment($value) {
-        $digits = (string) (int) $value;
-        $length = strlen($digits);
-
-        if ($length > 35) {
-            $this->error = 'Token value exceeds supported length';
-            return false;
-        }
-
-        return strtoupper(base_convert((string) $length, 10, 36)) . $digits;
-    }
-
-    private function parseCompactTokenPayload($payload) {
-        if (!is_string($payload) || strlen($payload) < 6) {
-            return false;
-        }
-
-        $functionCode = substr($payload, 0, 2);
-
-        if (!ctype_digit($functionCode)) {
-            return false;
-        }
-
-        $pointer = 2;
-        $userId = $this->decodeTokenSegment($payload, $pointer);
-        $referenceId = $this->decodeTokenSegment($payload, $pointer);
-        $extraId = $this->decodeTokenSegment($payload, $pointer);
-        $issuedAt = $this->decodeTokenSegment($payload, $pointer);
-
-        if ($userId === false || $referenceId === false || $extraId === false || $issuedAt === false || $pointer !== strlen($payload)) {
-            return false;
-        }
-
-        $details = new CMSObject;
-        $details->user_id = (int) $userId;
-        $details->function_code = $functionCode;
-        $details->reference_id = (int) $referenceId;
-        $details->extra_id = (int) $extraId;
-        $details->issued_at = (int) $issuedAt;
-
-        return $details;
-    }
-
-    private function decodeTokenSegment($payload, &$pointer) {
-        if ($pointer >= strlen($payload)) {
-            return false;
-        }
-
-        $lengthToken = strtoupper(substr($payload, $pointer, 1));
-
-        if (!ctype_digit($lengthToken) && ($lengthToken < 'A' || $lengthToken > 'Z')) {
-            return false;
-        }
-
-        $length = (int) base_convert($lengthToken, 36, 10);
-        $pointer++;
-
-        if ($length < 1 || ($pointer + $length) > strlen($payload)) {
-            return false;
-        }
-
-        $value = substr($payload, $pointer, $length);
-
-        if (!ctype_digit($value)) {
-            return false;
-        }
-
-        $pointer += $length;
-        return $value;
-    }
-
-    public function loadTokenKey($generateIfMissing = true) {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
-                ->select($db->quoteName('key_value'))
-                ->from($db->quoteName('#__ra_control'))
-                ->where($db->quoteName('record_type') . ' = 1');
-
-        try {
-            $db->setQuery($query);
-            $configuredKey = trim((string) $db->loadResult());
-        } catch (\Exception $ex) {
-            $configuredKey = '';
-        }
-
-        if ($configuredKey !== '') {
-            return $this->normaliseTokenKey($configuredKey);
-        }
-
-        if (!$generateIfMissing) {
-            $error = 'Token secret key is not configured';
-            $this->createLog('RA tools', '27', '0', $error);
-            $this->error = $error;
-            return false;
-        }
-
-        $generatedKey = base64_encode(random_bytes(32));
-
-        if ($this->persistTokenKey($generatedKey)) {
-            $this->createLog('RA tools', '26', '0', 'Generated new token key');
-            return $this->normaliseTokenKey($generatedKey);
-        }
-
-        $error = 'Unable to store token key in #__ra_control';
-        $this->createLog('RA tools', '27', '0', $error);
-        $this->error = $error;
-        return false;
-    }
-
-    public function createLog($sub_system, $record_type, $ref, $message) {
-        $sql = "INSERT INTO #__ra_logfile (`log_date`, `sub_system`, `record_type`, `ref`, `message`) VALUES ";
-        $sql .= "(CURRENT_TIMESTAMP";
-        $sql .= ',' . $this->db->quote($sub_system);
-        $sql .= ',' . $this->db->quote($record_type);
-        $sql .= ',' . $this->db->quote(substr($ref, 0, 10));
-        $sql .= ',' . $this->db->quote($message) . ')';
-        echo "Helper::createLog: $sql<br>";
-        $this->executeCommand($sql);
-    }
-
     static function envelopeIcon() {
         return '<span class="icon-envelope" aria-hidden="true"></span>';
-    }
-
-    private function base64UrlDecode($value) {
-        $value = strtr($value, '-_', '+/');
-        $padding = strlen($value) % 4;
-
-        if ($padding > 0) {
-            $value .= str_repeat('=', 4 - $padding);
-        }
-
-        return base64_decode($value, true);
-    }
-
-    private function base64UrlEncode($value) {
-        return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
-    }
-
-    private function normaliseTokenKey($configuredKey) {
-        $binaryKey = base64_decode($configuredKey, true);
-
-        if ($binaryKey !== false && strlen($binaryKey) === 32) {
-            return $binaryKey;
-        }
-
-        return hash('sha256', $configuredKey, true);
-    }
-
-    private function persistTokenKey($generatedKey) {
-        $createTable = 'CREATE TABLE IF NOT EXISTS `#__ra_control` ('
-                . '`record_type` INT NOT NULL,'
-                . '`key_value` VARCHAR(255) NOT NULL,'
-                . 'PRIMARY KEY (`record_type`)'
-                . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci';
-
-        if (!$this->executeCommand($createTable)) {
-            return false;
-        }
-
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $sql = 'INSERT INTO ' . $db->quoteName('#__ra_control')
-                . ' (' . $db->quoteName('record_type') . ', ' . $db->quoteName('key_value') . ')'
-                . ' VALUES (1, ' . $db->quote($generatedKey) . ')'
-                . ' ON DUPLICATE KEY UPDATE ' . $db->quoteName('key_value') . ' = VALUES(' . $db->quoteName('key_value') . ')';
-
-        try {
-            $db->setQuery($sql);
-            $db->execute();
-            return true;
-        } catch (\Exception $ex) {
-            $this->error = $ex->getCode() . ' ' . $ex->getMessage();
-            return false;
-        }
     }
 
     function executeCmd($sql) {
@@ -1108,12 +712,10 @@ class ToolsHelper {
     }
 
     function executeCommand($sql) {
-        $config = Factory::getConfig();
-        $dbPrefix = $config->get('dbprefix');
-        $sql2 = str_replace("#__", $dbPrefix, $sql);
         try {
             $db = Factory::getContainer()->get(DatabaseInterface::class);
-            $query = $db->getQuery(true);
+            // Replace every #__ (including inside quoted strings, as before)
+            $sql2 = str_replace("#__", $db->getPrefix(), $sql);
             $db->setQuery($sql2);
             $db->execute();
             return true;
@@ -1130,7 +732,7 @@ class ToolsHelper {
 // Given a two character Area code, returns a list of constituent Group code
         $list = "";
         $sql = "Select code from #__ra_groups as `groups` ";
-        $sql .= "where code like '" . $area_code . "%' ";
+        $sql .= "where code like " . $this->quote($area_code . '%') . " ";
         $rows = $this->getRows($sql);
         foreach ($rows as $row) {
             $list .= $row->code . ",";
@@ -1177,8 +779,52 @@ class ToolsHelper {
         $app->close();
     }
 
+    private function extractLocalEmailImagePath($src) {
+        $src = trim($this->collapseDuplicatedAbsoluteUrls((string) $src));
+
+        if ($src === '' || preg_match('#^(?:data:|cid:|mailto:|tel:|#)#i', $src)) {
+            return '';
+        }
+
+        if (preg_match('#^/?images/#i', $src)) {
+            return ltrim($src, '/');
+        }
+
+        if (!preg_match('#/((?:[^/"\'>\s]+/)*images/[^"\'>\s]+)#i', $src, $path_match)) {
+            return '';
+        }
+
+        $root_host = $this->getHostFromUrl($this->getEmailAssetRoot());
+        $src_host = $this->getHostFromUrl($src);
+        $has_nested_host = preg_match('#^https?://[^/"\'>\s]+/(?:https?://|[^/"\'>\s]+\.[^/"\'>\s]+/)#i', $src);
+
+        if (!$has_nested_host && $src_host !== $root_host) {
+            return '';
+        }
+
+        return preg_replace('#^(?:[^/]+/)*?(images/)#i', '$1', $path_match[1]);
+    }
+
     public function feedbackButton($encoded) {
         echo $this->buildLink("components/com_ra_tools/Feedback.php?ref=" . $encoded, "Feedback", True, "link-button button-p1815");
+    }
+
+    private function findEmailImagePath($relative_path) {
+        $relative_path = ltrim($relative_path, '/');
+        $paths = [
+            JPATH_ROOT . '/' . $relative_path,
+            dirname(JPATH_ROOT) . '/' . $relative_path,
+            JPATH_ROOT . '/public_html/' . $relative_path,
+            dirname(JPATH_ROOT) . '/public_html/' . $relative_path,
+        ];
+
+        foreach ($paths as $path) {
+            if (file_exists($path)) {
+                return $path;
+            }
+        }
+
+        return '';
     }
 
     public function generateButton($target, $type, $newWindow = False) {
@@ -1242,6 +888,17 @@ class ToolsHelper {
 
     }
 
+    private function getEmailAssetRoot() {
+        $root = trim((string) Uri::root());
+
+        if (!preg_match('#^https?://#i', $root)) {
+            $config = Factory::getConfig();
+            $root = $config ? trim((string) $config->get('live_site')) : '';
+        }
+
+        return rtrim($this->collapseDuplicatedAbsoluteUrls($root), '/') . '/';
+    }
+
     /**
      * Gets the files attached to an item
      *
@@ -1265,6 +922,12 @@ class ToolsHelper {
         $db->setQuery($query);
 
         return explode(',', $db->loadResult());
+    }
+
+    private function getHostFromUrl($url) {
+        $host = parse_url($url, PHP_URL_HOST);
+
+        return is_string($host) ? strtolower($host) : '';
     }
 
     /**
@@ -1324,9 +987,9 @@ class ToolsHelper {
         if (strlen($code) == 4) {
             $type = 'groups';
         } else {
-            $type .= 'areas';
+            $type = 'areas';
         }
-        $sql = 'SELECT latitude, longitude FROM #__ra_' . $type . ' WHERE code = "' . $code . '"';
+        $sql = 'SELECT latitude, longitude FROM #__ra_' . $type . ' WHERE code = ' . $this->quote($code);
         $org = $this->getItem($sql);
 
         if (!$org) {
@@ -1361,7 +1024,7 @@ class ToolsHelper {
       )
       ) AS distance ';
         $sql .= 'FROM #__ra_' . $type . ' ';
-        $sql .= 'WHERE code <> "' . $code . '" ';
+        $sql .= 'WHERE code <> ' . $this->quote($code) . ' ';
         $sql .= 'ORDER BY distance ASC LIMIT ' . $limit;
         $rows = $this->getRows($sql);
         //       echo $sql;
@@ -1383,6 +1046,10 @@ class ToolsHelper {
             $objTable->generate_table();
         }
         return $rows;
+    }
+
+    public function getMessages() {
+        return $this->messages;
     }
 
     public function getRows($sql) {
@@ -1455,13 +1122,13 @@ class ToolsHelper {
         $sql = 'SELECT s.version_id AS db_version ';
         $sql .= 'FROM #__extensions as e ';
         $sql .= 'LEFT JOIN #__schemas AS s ON s.extension_id = e.extension_id ';
-        $sql .= 'WHERE e.element="' . $component . '"';
+        $sql .= 'WHERE e.element=' . $this->quote($component);
         //       echo "$sql<br>";
 
         $sql = 'SELECT e.manifest_cache, s.version_id AS db_version ';
         $sql .= 'FROM #__extensions as e ';
         $sql .= 'LEFT JOIN #__schemas AS s ON s.extension_id = e.extension_id ';
-        $sql .= 'WHERE e.element="' . $component . '"';
+        $sql .= 'WHERE e.element=' . $this->quote($component);
         // if (JDEBUG){
         //      echo "$sql<br>";
         // }
@@ -1480,6 +1147,30 @@ class ToolsHelper {
         $versions->component = $values->version;
         $versions->db_version = $item->db_version;
         return $versions;
+    }
+
+    /**
+     * Icon button that submits a POST form, with the form token, to a com_ra_events task
+     * (equivalent of ToolsHelper::buildTaskButton, but keeping the ra-icon-btn style)
+     */
+    public function iconTaskButton($task, array $params, $icon, $title, $colour, $confirmMessage = '') {
+        $e = static function ($value) {
+            return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+        };
+        $out = '<form action="' . $e(Route::_('index.php?option=com_ra_events')) . '" method="post" class="d-inline"';
+        if ($confirmMessage !== '') {
+            $out .= ' onsubmit="return confirm(' . $e(json_encode($confirmMessage)) . ');"';
+        }
+        $out .= '>';
+        $out .= '<input type="hidden" name="task" value="' . $e($task) . '">';
+        foreach ($params as $name => $value) {
+            $out .= '<input type="hidden" name="' . $e($name) . '" value="' . $e($value) . '">';
+        }
+        $out .= '<input type="hidden" name="' . Session::getFormToken() . '" value="1">';
+        $out .= '<button type="submit" class="ra-icon-btn ' . $e($colour) . '" title="' . $e($title) . '">';
+        $out .= '<span class="' . $e($icon) . '" aria-hidden="true"></span></button>';
+        $out .= '</form>';
+        return $out;
     }
 
     function imageButton($mode, $target, $newWindow = False) {
@@ -1670,7 +1361,7 @@ class ToolsHelper {
     }
 
     function lookupArea($area_code) {
-        return $this->getValue("SELECT name FROM #__ra_areas where code='" . $area_code . "' ");
+        return $this->getValue("SELECT name FROM #__ra_areas where code=" . $this->quote($area_code));
     }
 
     /*
@@ -1757,11 +1448,7 @@ class ToolsHelper {
     }
 
     function lookupGroup($group_code) {
-        return $this->getValue("SELECT name FROM #__ra_groups WHERE code='" . $group_code . "' ");
-    }
-
-    public function lookupUser($user_id) {
-        return $this->getValue("SELECT preferred_name FROM #__ra_profiles WHERE id='" . $user_id . "' ");
+        return $this->getValue("SELECT name FROM #__ra_groups WHERE code=" . $this->quote($group_code));
     }
 
     static function lookupMonth($mm) {
@@ -1795,6 +1482,37 @@ class ToolsHelper {
         }
     }
 
+    public function lookupUser($user_id) {
+        return $this->getValue("SELECT preferred_name FROM #__ra_profiles WHERE id=" . (int) $user_id);
+    }
+
+    public function makeEmailImageUrlsAbsolute($body) {
+        $root = $this->getEmailAssetRoot();
+        $body = $this->collapseDuplicatedAbsoluteUrls($body);
+
+        return preg_replace_callback('/(<img\b[^>]*\bsrc=)(["\'])([^"\']+)(\2)/i', function ($matches) use ($root) {
+            $src = trim($this->collapseDuplicatedAbsoluteUrls($matches[3]));
+            $local_path = $this->extractLocalEmailImagePath($src);
+
+            if ($local_path !== '') {
+                return $matches[1] . $matches[2] . $root . ltrim($local_path, '/') . $matches[4];
+            }
+
+            if ($src === '' || preg_match('#^(?:[a-z][a-z0-9+.-]*:|//|#)#i', $src)) {
+                return $matches[1] . $matches[2] . $src . $matches[4];
+            }
+
+            return $matches[1] . $matches[2] . $root . ltrim($src, '/') . $matches[4];
+        }, $body);
+    }
+
+    /**
+     * Quote a value for use in hand-built SQL
+     */
+    private function quote($value): string {
+        return Factory::getContainer()->get(DatabaseInterface::class)->quote((string) $value);
+    }
+
     function readFile($filename) {
 // returns the content of the specified file from the media directory
 
@@ -1807,6 +1525,30 @@ class ToolsHelper {
             $this->error = "(file $filename not found)";
             return false;
         }
+    }
+
+    static function removeSlash($url) {
+// Checks that last character is NOT a forwards slash, removes it if necessary
+        if (substr($url, (strlen($url) - 1)) == "/") {
+            $url = substr($url, 0, (strlen($url) - 1));
+        }
+        return $url;
+    }
+
+    static function sanitisePath($parent_folder, $sub_folder) {
+// trim whitespace and slashes from both ends of the parameters
+        $parent_folder = trim($parent_folder, "/\\ \t\n\r\0\x0B");
+        $sub_folder = trim($sub_folder, "/\\ \t\n\r\0\x0B");
+
+        $sub_folder = str_replace(array('/', '\\'), DIRECTORY_SEPARATOR, $sub_folder);
+//        echo "sub $sub_folder<br>";
+//compile the full absolute path
+        $path = $parent_folder;
+        if (!$sub_folder == "") {
+            $path .= DIRECTORY_SEPARATOR . $sub_folder;
+        }
+//        echo "Helper: path=$path<br>";
+        return $path;
     }
 
     static function selectLimit($limit, $target) {
@@ -1864,34 +1606,6 @@ class ToolsHelper {
             echo '</option>';
         }
         echo '</select>';
-    }
-
-    static function removeSlash($url) {
-// Checks that last character is NOT a forwards slash, removes it if necessary
-        if (substr($url, (strlen($url) - 1)) == "/") {
-            $url = substr($url, 0, (strlen($url) - 1));
-        }
-        return $url;
-    }
-
-    static function sanitisePath($parent_folder, $sub_folder) {
-// trim whitespace and slashes from both ends of the parameters
-        $parent_folder = trim($parent_folder, "/\\ \t\n\r\0\x0B");
-        $sub_folder = trim($sub_folder, "/\\ \t\n\r\0\x0B");
-
-        $sub_folder = str_replace(array('/', '\\'), DIRECTORY_SEPARATOR, $sub_folder);
-//        echo "sub $sub_folder<br>";
-//compile the full absolute path
-        $path = $parent_folder;
-        if (!$sub_folder == "") {
-            $path .= DIRECTORY_SEPARATOR . $sub_folder;
-        }
-//        echo "Helper: path=$path<br>";
-        return $path;
-    }
-
-    public function getMessages() {
-        return $this->messages;
     }
 
     function sendEmail($to, $reply_to, $subject, $message, $attachments = '', $bcc = '') {
@@ -2062,11 +1776,12 @@ class ToolsHelper {
 
         $this->showAccessComponent($id, 'com_ra_tools', 'RA Tools');
         $this->showAccessComponent($id, 'com_ra_mailman', 'RA MailMan');
-        if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
+        if (ComponentHelper::isEnabled('com_ra_members', true)) {
             $this->showAccessComponent($id, 'com_ra_members', 'RA Members');
         }
         // corporate mailman, quit
         $this->showAccessComponent($id, 'com_ra_events', 'RA Events');
+        $this->showAccessComponent($id, 'com_ra_treasurer', 'RA Treasurer');
         $this->showAccessComponent($id, 'com_ra_walks', 'RA Walks');
         $this->showAccessComponent($id, 'com_ra_wf', 'RA Walks Follow');
 
@@ -2195,8 +1910,8 @@ class ToolsHelper {
             for ($m = 1; $m < 13; $m++) {
                 $sql = 'SELECT COUNT(*) AS `record_count` ';
                 $sql .= 'FROM ' . $table . ' ';
-                $sql .= "WHERE YEAR(" . $date_field . ")='" . $row->Year . "' ";
-                $sql .= "AND MONTH(" . $date_field . ")='" . $m . "' ";
+                $sql .= "WHERE YEAR(" . $date_field . ")=" . (int) $row->Year . " ";
+                $sql .= "AND MONTH(" . $date_field . ")=" . (int) $m . " ";
                 if ($criteria !== '') {
                     $sql .= 'AND ' . $criteria . '  ';
                     echo $sql . '<br>';
@@ -2321,69 +2036,6 @@ class ToolsHelper {
         }
     }
 
-    private function showLiteral($value) {
-        if ($value) {
-            return '<img src="/media/com_ra_tools/tick.png" width="20" height="20">' . 'Permitted';
-        } else {
-            return '<img src="/media/com_ra_tools/cross.png" width="20" height="20">' . 'Denied';
-        }
-    }
-
-    /*
-
-
-      $field = 'walk_date';
-      $table = ' #__ra_walks';
-      $criteria = '';
-      $title = 'Walks by month';
-      $link = '';
-      $back = $this->back;
-      //        $this->showDateMatrix($field,$table, $criteria,, $title, $link, $back);
-     */
-
-    public function showLocation($latitude, $longitude, $mode = 'O') {
-        /*
-         * Returns an image button with a link to the location
-         * mode = G - Google maps
-         * mode = S = Streetmap
-         * other OSM
-         */
-
-
-        if ((floatval($latitude) == 0) or (floatval($longitude) == 0)) {
-            return '';
-        }
-        if ($mode == 'G') {
-            $target = "https://www.google.com/maps?q=";
-            $target .= $latitude;
-            $target .= "," . $longitude;
-            $target .= "&z=9";
-            return $this->imageButton("GO", $target, True);
-        } elseif ($mode == 'S') {
-            // 27/05/24 CB Strretmap prefers to have Nothing / Eas                                               ting
-            $target = 'https://streetmap.co.uk/loc/' . $latitude . ',';
-            if ($longitude > 0) {
-                $target .= 'E' . $longitude;
-            } else {
-                $target .= 'W' . abs($longitude);
-            }
-            return $this->imageButton("I", $target, True);
-        } else {
-            // https://www.openstreetmap.org/?mlat=43.59021&mlon=1.40741#map=11/43.5902/1.4074
-            $target = "https://www.openstreetmap.org?mlat=" . $latitude;
-            $target .= "&mlon" . $longitude; // . "&zoom=13";
-            $target .= '#map=13/' . $latitude . '/' . $longitude;
-//            echo '<i class="fa-solid fa-map-pin"></i>';
-            return $this->imageButton("P", $target, True);
-        }
-    }
-
-    function showLogo($align = 'R') {
-        $icon = "logo_90px.png";
-// '<img src="media/com_ra_tools/logo_90px.png" alt="logo" width="40" height="64" style="float: right;">';
-        return '<img src="' . $this->image_folder . "/" . $icon . '" alt="logo" width="91" height="91" style="float: right;">';
-    }
-
     public function showExtensions() {
         $this->toolsTable->add_header('Type,Name,Element,Enabled,Version,DB version,id');
         $extensions = array(
@@ -2459,6 +2111,69 @@ class ToolsHelper {
         }
     }
 
+    private function showLiteral($value) {
+        if ($value) {
+            return '<img src="/media/com_ra_tools/tick.png" width="20" height="20">' . 'Permitted';
+        } else {
+            return '<img src="/media/com_ra_tools/cross.png" width="20" height="20">' . 'Denied';
+        }
+    }
+
+    /*
+
+
+      $field = 'walk_date';
+      $table = ' #__ra_walks';
+      $criteria = '';
+      $title = 'Walks by month';
+      $link = '';
+      $back = $this->back;
+      //        $this->showDateMatrix($field,$table, $criteria,, $title, $link, $back);
+     */
+
+    public function showLocation($latitude, $longitude, $mode = 'O') {
+        /*
+         * Returns an image button with a link to the location
+         * mode = G - Google maps
+         * mode = S = Streetmap
+         * other OSM
+         */
+
+
+        if ((floatval($latitude) == 0) or (floatval($longitude) == 0)) {
+            return '';
+        }
+        if ($mode == 'G') {
+            $target = "https://www.google.com/maps?q=";
+            $target .= $latitude;
+            $target .= "," . $longitude;
+            $target .= "&z=9";
+            return $this->imageButton("GO", $target, True);
+        } elseif ($mode == 'S') {
+            // 27/05/24 CB Strretmap prefers to have Nothing / Eas                                               ting
+            $target = 'https://streetmap.co.uk/loc/' . $latitude . ',';
+            if ($longitude > 0) {
+                $target .= 'E' . $longitude;
+            } else {
+                $target .= 'W' . abs($longitude);
+            }
+            return $this->imageButton("I", $target, True);
+        } else {
+            // https://www.openstreetmap.org/?mlat=43.59021&mlon=1.40741#map=11/43.5902/1.4074
+            $target = "https://www.openstreetmap.org?mlat=" . $latitude;
+            $target .= "&mlon" . $longitude; // . "&zoom=13";
+            $target .= '#map=13/' . $latitude . '/' . $longitude;
+//            echo '<i class="fa-solid fa-map-pin"></i>';
+            return $this->imageButton("P", $target, True);
+        }
+    }
+
+    function showLogo($align = 'R') {
+        $icon = "logo_90px.png";
+// '<img src="media/com_ra_tools/logo_90px.png" alt="logo" width="40" height="64" style="float: right;">';
+        return '<img src="' . $this->image_folder . "/" . $icon . '" alt="logo" width="91" height="91" style="float: right;">';
+    }
+
     public function showMonthMatrix($date_field, $table, $criteria, $title, $link, $back, $new_window = false) {
 
         /*
@@ -2493,8 +2208,8 @@ class ToolsHelper {
             for ($m = 1; $m < 13; $m++) {
                 $sql = 'SELECT COUNT(*) AS `record_count` ';
                 $sql .= 'FROM ' . $table . ' ';
-                $sql .= "WHERE YEAR(" . $date_field . ")='" . $row->Year . "' ";
-                $sql .= "AND MONTH(" . $date_field . ")='" . $m . "' ";
+                $sql .= "WHERE YEAR(" . $date_field . ")=" . (int) $row->Year . " ";
+                $sql .= "AND MONTH(" . $date_field . ")=" . (int) $m . " ";
                 if ($criteria !== '') {
                     $sql .= 'AND ' . $criteria . '  ';
                 }

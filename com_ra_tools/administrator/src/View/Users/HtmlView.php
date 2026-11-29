@@ -5,6 +5,8 @@
  * 21/09/25 CB check user id not null in checkGroup
  * 06/07/26 CB Add check for com_ra_members
  * 09/11/26 CB prepare for Joomla 6 by removing references to SidebarHelper
+ * 28/11/26 CB toggleAccess link carries a form token
+ * 29/11/26 CB remove checkGroup (toggling access replaced by view access_permissions)
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\View\Users;
@@ -130,46 +132,6 @@ class HtmlView extends BaseHtmlView implements CurrentUserInterface {
      */
     public function getState($state) {
         return isset($this->state->{$state}) ? $this->state->{$state} : false;
-    }
-
-    public function checkGroup($user_id, $mode = 1) {
-        if (is_null($user_id)) {
-            return '';
-        }
-// checks to see if the given user has access to one of the components
-
-        if ($mode == 1) {
-            $component = 'com_ra_tools';
-        } elseif ($mode == 2) {
-            $component = 'com_ra_events';
-        } elseif ($mode == 3) {
-            $component = 'com_ra_mailman';
-        } elseif ($mode == 4) {
-            $component = 'com_ra_members';
-        }
-        $sql = 'SELECT id FROM #__usergroups ';
-        $sql .= 'WHERE title="' . $component . '"';
-        $group_id = $this->toolsHelper->getValue($sql);
-
-        if ($group_id) {
-            $sql = 'SELECT group_id FROM #__user_usergroup_map ';
-            $sql .= 'WHERE user_id=' . $user_id . ' AND ';
-            $sql .= 'group_id=' . $group_id;
-            //        echo $sql . '<br>';
-            $test = $this->toolsHelper->getValue($sql);
-        } else {
-            Factory::getApplication()->enqueueMessage('User Group not found for ' . $component, 'warning');
-            $test = NULL;
-        }
-        if (is_null($test)) {
-            $icon = 'X';
-        } else {
-            $icon = 'F';
-        }
-
-        $target = 'administrator/index.php?option=com_ra_tools&task=users.toggleAccess&user=' . $user_id;
-        $target .= '&group=' . $group_id . '&mode=' . $icon;
-        return $this->toolsHelper->imageButton($icon, $target);
     }
 
 }

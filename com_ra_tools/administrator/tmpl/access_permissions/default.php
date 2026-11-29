@@ -5,15 +5,19 @@
  * Lists users with access to installed Ramblers components and provides buttons
  * to grant or revoke access.
  * 09/11/26 CB use buildTaskButton from ToolsHelper
+ * 27/11/26 CB show tick / cross icons instead of Y / N
  */
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\Uri\Uri;
 
 $wa = $this->document->getWebAssetManager();
 $wa->registerAndUseStyle('ramblers', 'com_ra_tools/ramblers.css');
+
+$mediaPath = Uri::root(true) . '/media/com_ra_tools/';
 
 $components = [];
 
@@ -58,7 +62,10 @@ foreach ([
                                     <?php foreach ($components as $option => $component) : ?>
                                         <td>
                                             <?php $hasAccess = (int) ($item->{$component['property']} ?? 0) === 1; ?>
-                                            <?php echo $hasAccess ? 'Y' : 'N'; ?>
+                                            <img src="<?php echo $mediaPath . ($hasAccess ? 'tick.png' : 'cross.png'); ?>"
+                                                 alt="<?php echo $hasAccess ? 'Has access' : 'No access'; ?>"
+                                                 title="<?php echo $hasAccess ? 'Has access' : 'No access'; ?>"
+                                                 width="20" height="20">
                                             <?php echo $this->toolsHelper->buildTaskButton(
                                                 'com_ra_tools',
                                                 $hasAccess ? 'access_permission.revoke' : 'access_permission.grant',
