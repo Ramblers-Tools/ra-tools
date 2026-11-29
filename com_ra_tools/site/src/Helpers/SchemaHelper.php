@@ -10,6 +10,8 @@
  * 04/03/25 CB Correct $this->getValue
  * 10/06/25 CB remove diagnostic, correct column/index counts
  * 13/10/25 CB optional start parameter for showTable
+ * 26/11/26 CB correct bug in showTable
+ * 28/11/26 CB quote values in information_schema queries (showTableSchema takes table name from URL)
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -29,12 +31,14 @@ use Ramblers\Component\Ra_tools\Site\Helpers\ToolsTable;
 class SchemaHelper {
 
     protected $app;
-    protected $objHelper;
+    protected $db;
+    protected $toolsHelper;
 
     public function __construct() {
         $this->record_count = 0;
         $this->app = Factory::getApplication();
-        $this->objHelper = new ToolsHelper;
+        $this->db = \Joomla\CMS\Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
+        $this->toolsHelper = new ToolsHelper;
     }
 
     function checkColumn($table, $column, $mode, $details = '') {
@@ -66,7 +70,7 @@ class SchemaHelper {
             $sql .= $details;
         }
         echo "$sql<br>";
-        $response = $this->objHelper->executeCommand($sql);
+        $response = $this->toolsHelper->executeCommand($sql);
         if ($response) {
             echo 'Success';
         } else {
@@ -84,11 +88,11 @@ class SchemaHelper {
         $table_name = $this->dbPrefix . $table;
         $sql = 'SELECT COUNT(COLUMN_NAME) ';
         $sql .= "FROM information_schema.COLUMNS ";
-        $sql .= "WHERE TABLE_SCHEMA='" . $database . "' AND TABLE_NAME ='" . $this->dbPrefix . $table . "' ";
-        $sql .= "AND COLUMN_NAME='" . $column . "'";
+        $sql .= "WHERE TABLE_SCHEMA=" . $this->db->quote($database) . " AND TABLE_NAME =" . $this->db->quote($this->dbPrefix . $table) . " ";
+        $sql .= "AND COLUMN_NAME=" . $this->db->quote($column);
 //    echo "$sql<br>";
 
-        return $this->objHelper->getValue($sql);
+        return $this->toolsHelper->getValue($sql);
     }
 
     function checkTable($table, $details, $details2 = '') {
@@ -100,17 +104,17 @@ class SchemaHelper {
         $table_name = $this->dbPrefix . $table;
         $sql = 'SELECT COUNT(COLUMN_NAME) ';
         $sql .= "FROM information_schema.COLUMNS ";
-        $sql .= "WHERE TABLE_SCHEMA='" . $database . "' AND TABLE_NAME ='" . $table_name . "' ";
+        $sql .= "WHERE TABLE_SCHEMA=" . $this->db->quote($database) . " AND TABLE_NAME =" . $this->db->quote($table_name) . " ";
 //        echo "$sql<br>";
 
-        $count = $this->objHelper->getValue($sql);
+        $count = $this->toolsHelper->getValue($sql);
         echo 'Seeking ' . $table_name . ', count = ' . $count . "<br>";
         if ($count > 0) {
             return $count;
         }
         $sql = 'CREATE TABLE ' . $table_name . ' ' . $details;
 //        echo "$sql<br>";
-        $response = $this->objHelper->executeCommand($sql);
+        $response = $this->toolsHelper->executeCommand($sql);
         if ($response) {
             echo 'Table created OK<br>';
         } else {
@@ -119,7 +123,7 @@ class SchemaHelper {
         }
         if ($details2 != '') {
             $sql = 'ALTER TABLE ' . $table_name . ' ' . $details2;
-            $response = $this->objHelper->executeCommand($sql);
+            $response = $this->toolsHelper->executeCommand($sql);
             if ($response) {
                 echo 'Table altered OK<br>';
             } else {
@@ -141,8 +145,8 @@ class SchemaHelper {
         $sql = "SELECT TABLE_NAME, DATA_LENGTH, INDEX_LENGTH, ";
         $sql .= "ROUND(((DATA_LENGTH + INDEX_LENGTH) / 1024 / 1024), 2) AS Size ";
         $sql .= "FROM information_schema.TABLES ";
-        $sql .= "WHERE TABLE_SCHEMA = '" . $database . "' AND ";
-        $sql .= "TABLE_NAME LIKE '" . $dbPrefix . "ra_%' ";
+        $sql .= "WHERE TABLE_SCHEMA = " . $db->quote($database) . " AND ";
+        $sql .= "TABLE_NAME LIKE " . $db->quote($dbPrefix . 'ra_%') . " ";
 //        $sql .= " OR TABLE_NAME = '" . $dbPrefix . "users') ";
         $sql .= "ORDER BY TABLE_NAME";
 //        echo $sql;
@@ -158,26 +162,26 @@ class SchemaHelper {
           }
          */
 
-        $tables = $this->objHelper->getRows($sql);
+        $tables = $this->toolsHelper->getRows($sql);
         foreach ($tables as $table) {
             $name = $db->quoteName($table->TABLE_NAME);
             $target = 'administrator/index.php?option=com_ra_tools&task=reports.showTableSchema&table=' . $name;
-            $objTable->add_item($this->objHelper->buildLink($target, $table->TABLE_NAME));
+            $objTable->add_item($this->toolsHelper->buildLink($target, $table->TABLE_NAME));
 
             $sql2 = "SELECT COUNT(*) FROM " . $name;
             $target = 'administrator/index.php?option=com_ra_tools&task=reports.showTable&table=' . $table->TABLE_NAME;
-            $count = $this->objHelper->getvalue($sql2);
-            $objTable->add_item($this->objHelper->buildLink($target, number_format($count)));
+            $count = $this->toolsHelper->getvalue($sql2);
+            $objTable->add_item($this->toolsHelper->buildLink($target, number_format($count)));
 
             $sql2 = "SELECT COUNT(COLUMN_NAME) FROM information_schema.COLUMNS ";
-            $sql2 .= "WHERE TABLE_NAME='" . $table->TABLE_NAME . "' ";
-            $sql2 .= "AND TABLE_SCHEMA='" . $database . "' ";
+            $sql2 .= "WHERE TABLE_NAME=" . $db->quote($table->TABLE_NAME) . " ";
+            $sql2 .= "AND TABLE_SCHEMA=" . $db->quote($database) . " ";
 //            echo $sql2 . '<br>';
-            $objTable->add_item($this->objHelper->getvalue($sql2));
+            $objTable->add_item($this->toolsHelper->getvalue($sql2));
 
             $sql2 = "SELECT COUNT(INDEX_NAME) FROM information_schema.STATISTICS ";
-            $sql2 .= "WHERE TABLE_SCHEMA='$database' AND TABLE_NAME='" . $table->TABLE_NAME . "'";
-            $objTable->add_item($this->objHelper->getvalue($sql2));
+            $sql2 .= "WHERE TABLE_SCHEMA=" . $db->quote($database) . " AND TABLE_NAME=" . $db->quote($table->TABLE_NAME);
+            $objTable->add_item($this->toolsHelper->getvalue($sql2));
 
             $objTable->add_item(number_format($table->DATA_LENGTH));
             $objTable->add_item(number_format($table->INDEX_LENGTH));
@@ -192,29 +196,22 @@ class SchemaHelper {
     }
 
     public function showTable($table, $limit = '10', $start = '0') {
-        $config = Factory::getConfig();
-        $database = $config->get('db');
+        // $table comes from the URL: only allow this site's own tables
         $prefix = $this->db->getPrefix();
-
         if (!str_starts_with($table, $prefix)) {
             throw new \InvalidArgumentException('Invalid table name');
         }
-
         $suffix = substr($table, strlen($prefix));
-
         if (!preg_match('/\A[A-Za-z0-9_]+\z/', $suffix)) {
             throw new \InvalidArgumentException('Invalid table name');
         }
-//        ToolBarHelper::title($this->prefix . "$limit records from $database $table");
-        $found_id = false;
-        $sql = 'SELECT * FROM ' . '#__' . substr($table, strlen($suffix));
-        if ($start > 0) {
-            $sql .= ' WHERE id > ' . $start;
-        }
-        $sql .= ' LIMIT ' . $limit;
-//        echo '#__' . substr($table, strlen($suffix)) . ': ' . strlen($suffix) . " $prefix $table<br> $sql<br>";
-        $this->objHelper->showQuery($sql);
 
+        $sql = 'SELECT * FROM ' . $this->db->quoteName('#__' . $suffix);
+        if ((int) $start > 0) {
+            $sql .= ' WHERE id > ' . (int) $start;
+        }
+        $sql .= ' LIMIT ' . (int) $limit;
+        $this->toolsHelper->showQuery($sql);
     }
 
     public function showTableSchema($table) {
@@ -226,11 +223,12 @@ class SchemaHelper {
         $sql = "SELECT ORDINAL_POSITION,COLUMN_NAME,DATA_TYPE,IS_NULLABLE,";
         $sql .= "CHARACTER_MAXIMUM_LENGTH,COLUMN_KEY ";
         $sql .= "FROM information_schema.COLUMNS ";
-        $sql .= "WHERE TABLE_SCHEMA='" . $database . "' AND TABLE_NAME ='" . $table . "' ";
+        $sql .= "WHERE TABLE_SCHEMA=" . $this->db->quote($database);
+        $sql .= " AND TABLE_NAME =" . $this->db->quote((string) $table) . " ";
         $sql .= "ORDER BY ORDINAL_POSITION";
 //        echo "$sql<br>";
         $objTable->add_header("Seq,Column name,Type,Max size,Null,Key");
-        $columns = $this->objHelper->getRows($sql);
+        $columns = $this->toolsHelper->getRows($sql);
 
         foreach ($columns as $column) {
             $objTable->add_item(number_format($column->ORDINAL_POSITION));

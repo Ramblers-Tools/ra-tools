@@ -1,10 +1,6 @@
 <?php
 /**
- * @version    CVS: 3.4.4
- * @package    com_ra_tools
- * @author     Charlie Bigley <charlie@bigley.me.uk>
- * @copyright  2025 Charlie Bigley
- * @license    GNU General Public License version 2 or later; see LICENSE.txt
+ * 29/22/26 CB delete groups_to_follow
  */
 // No direct access
 defined('_JEXEC') or die;
@@ -42,7 +38,6 @@ if (!$canEdit && Factory::getApplication()->getIdentity()->authorise('core.edit.
         </tr>
 
         <tr>
-            <th><?php echo Text::_('COM_RA_TOOLS_FORM_LBL_PROFILE_GROUPS_TO_FOLLOW'); ?></th>
             <td><?php echo $this->item->real_name; ?></td>
         </tr>
 

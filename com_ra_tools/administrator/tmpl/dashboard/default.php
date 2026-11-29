@@ -212,7 +212,7 @@ if (ComponentHelper::isEnabled('com_ra_treasurer', true)) {
     }
 
     $blocks[] = [
-        'title' => 'RA Treasurers',
+        'title' => 'RA Treasurer',
         'items' => $setupItems
     ];
 }

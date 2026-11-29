@@ -258,6 +258,7 @@ class Com_Ra_toolsInstallerScript {
                     . ' or later is required to skip upgrade processing.');
             $this->red('Please review and update the configuration settings for com_ra_tools.');
         }
+        return true;
     }
 
     public function preflight($type, $parent): bool {
