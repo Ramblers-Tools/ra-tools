@@ -4,6 +4,7 @@
  * 21/04/25 CB remove Ra_toolsHelper
  * 21/11/26 CB instantiating table class updated for Joomla 6
  * 27/11/26 CB new record: code upper case
+ * 30/11/26 CB getDatabase() is not a Table method: use the container database
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Table;
@@ -20,6 +21,7 @@ use \Joomla\CMS\Versioning\VersionableTableInterface;
 use Joomla\CMS\Tag\TaggableTableInterface;
 use Joomla\CMS\Tag\TaggableTableTrait;
 use \Joomla\Database\DatabaseDriver;
+use Joomla\Database\DatabaseInterface;
 use \Joomla\CMS\Filter\OutputFilter;
 use \Joomla\CMS\Filesystem\File;
 use \Joomla\Registry\Registry;
@@ -223,7 +225,7 @@ class AreaTable extends Table implements VersionableTableInterface, TaggableTabl
      */
     protected function _getAssetParentId($table = null, $id = null) {
         // We will retrieve the parent-asset from the Asset-table
-        $assetParent = new \Joomla\CMS\Table\Asset($this->getDatabase());
+        $assetParent = new \Joomla\CMS\Table\Asset(Factory::getContainer()->get(DatabaseInterface::class));
 
         // Default: if no asset-parent can be found we take the global asset
         $assetParentId = $assetParent->getRootId();
