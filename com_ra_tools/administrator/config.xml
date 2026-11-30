@@ -173,8 +173,8 @@
         <field name="email_new_user" 
             validate="email" 
             type="email" 
-            label="Email" 
-            description="Email address to be informed when a User self-registers" 
+            label="Email for new-user and membership-import notices" 
+            description="Email address to be informed when a User self-registers, and of any membership import record that needs manual intervention (e.g. a shared email address)" 
             hint="aaaa@bbb.com"
         />   
      </fieldset>

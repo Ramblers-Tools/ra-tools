@@ -2,6 +2,7 @@
 
 /**
  * 27/11/26 CB new record: code upper case, area_id derived from the first two characters of code
+ * 30/11/26 CB getDatabase() is not a Table method: use the container database
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Table;
@@ -9,8 +10,10 @@ namespace Ramblers\Component\Ra_tools\Administrator\Table;
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Application\ApplicationHelper;
+use Joomla\CMS\Factory;
 use Joomla\CMS\Table\Table;
 use Joomla\Database\DatabaseDriver;
+use Joomla\Database\DatabaseInterface;
 
 class GroupTable extends Table {
 
@@ -45,7 +48,7 @@ class GroupTable extends Table {
         if (empty($this->id)) {
             $this->code = strtoupper(trim((string) $this->code));
 
-            $db = $this->getDatabase();
+            $db = Factory::getContainer()->get(DatabaseInterface::class);
             $areaCode = substr($this->code, 0, 2);
             $sql = 'SELECT id FROM #__ra_areas WHERE code = ' . $db->quote($areaCode);
             $areaId = (int) $db->setQuery($sql)->loadResult();

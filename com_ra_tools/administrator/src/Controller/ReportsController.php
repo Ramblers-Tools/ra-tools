@@ -9,6 +9,8 @@
  * 06/09/26 CB use htmlspecialchars for message output
  * 19/10/26 CB tidy showMenus
  * 28/11/26 CB MailMan purge/delete buttons use buildTaskButton (POST with token)
+ * 30/11/26 CB showUsersMultipleProfiles lists every profile of each user, marking placeholders
+ * 30/11/26 CB duplicateName: remove extra quotes around quoted values, so the records are listed
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Controller;
@@ -321,8 +323,8 @@ if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
         $sql .= 'ORDER BY name';
         $rows = $this->toolsHelper->getRows($sql);
 
-        if (count($rows) == 0) {
-            echo 'No duplicates found<br>';
+        if (empty($rows)) {
+            echo 'No duplicate names found<br>';
         } else {
             $objTable = new ToolsTable;
             $objTable->add_header('id,Real name,Email,Preferred name,Group');
@@ -331,7 +333,7 @@ if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
                 $sql_user = 'SELECT u.id, u.name, u.email, p.preferred_name, p.home_group ';
                 $sql_user .= 'FROM #__users AS u ';
                 $sql_user .= 'LEFT JOIN #__ra_profiles AS p ON p.id = u.id ';
-                $sql_user .= 'WHERE u.name="' . $this->db->quote($row->name) . '"';
+                $sql_user .= 'WHERE u.name=' . $this->db->quote($row->name);
 //              echo "$sql_user<br>";
                 $profiles = $this->toolsHelper->getRows($sql_user);
                 foreach ($profiles as $profile) {
@@ -352,8 +354,10 @@ if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
         $sql .= 'ORDER BY email';
         $rows = $this->toolsHelper->getRows($sql);
 
-        if (count($rows) > 0) {
-            echo '<h2>Duplicae email</h2>';
+        if (empty($rows)) {
+            echo 'No duplicate email addresses found<br>';
+        } else {
+            echo '<h2>Duplicate email</h2>';
             $objTable = new ToolsTable;
             $objTable->add_header('id,Real name,Email,Preferred name,Group');
             foreach ($rows as $row) {
@@ -361,7 +365,7 @@ if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
                 $sql_user = 'SELECT u.id, u.name, u.email, p.preferred_name, p.home_group ';
                 $sql_user .= 'FROM #__users AS u ';
                 $sql_user .= 'LEFT JOIN #__ra_profiles AS p ON p.id = u.id ';
-                $sql_user .= 'WHERE u.email="' . $this->db->quote($row->email) . '"';
+                $sql_user .= 'WHERE u.email=' . $this->db->quote($row->email);
 //              echo "$sql_user<br>";
                 $profiles = $this->toolsHelper->getRows($sql_user);
                 foreach ($profiles as $profile) {
@@ -1434,32 +1438,57 @@ public function showMenus() {
     public function showUsersMultipleProfiles() {
         ToolBarHelper::title('Check Database Reports');
         echo '<h4>Joomla users with multiple profiles</h4>';
-        $sql = 'SELECT u.id, u.name, u.email, COUNT(p.id) AS profile_count ';
-        $sql .= 'FROM #__users AS u ';
-        $sql .= 'INNER JOIN #__ra_profiles AS p ON p.id = u.id ';
-        $sql .= 'GROUP BY u.id, u.name, u.email ';
-        $sql .= 'HAVING COUNT(p.id) > 1 ';
-        $sql .= 'ORDER BY profile_count DESC';
+        // Every profile belonging to a user who has more than one
+        $sql = 'SELECT u.id AS user_id, u.name, u.email, u.block, ';
+        $sql .= 'p.member_id, p.membershipNo, p.memberRef, p.home_group, p.preferred_name, p.state, p.created ';
+        $sql .= 'FROM #__ra_profiles AS p ';
+        $sql .= 'INNER JOIN #__users AS u ON u.id = p.id ';
+        $sql .= 'WHERE p.id IN (SELECT id FROM #__ra_profiles WHERE id > 0 GROUP BY id HAVING COUNT(*) > 1) ';
+        $sql .= 'ORDER BY u.name, u.id, p.member_id';
         $rows = $this->toolsHelper->getRows($sql);
         if ($rows) {
-//      Show link that allows page to be printed
-              $target = 'index.php?option=com_ra_tools&task=reports.showUsersMultipleProfiles';
-//            echo $this->toolsHelper->showPrint($target) . '<br>' . PHP_EOL;
+            $e = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+            $members = ComponentHelper::isEnabled('com_ra_members', true);
             $objTable = new ToolsTable;
-            $objTable->add_header("Name,Email,Profile Count");
+            $objTable->add_header('User id,Name,Email,Profile,Membership no,memberRef,Group,Preferred name,State,Created,Type');
+            $users = array();
             foreach ($rows as $row) {
-                $objTable->add_item($row->name);
-                $objTable->add_item($row->email);
-                $objTable->add_item($row->profile_count);
-                //  $objTable->add_item(HTMLHelper::_('date', $row->created, 'H:i d/m/y'));
+                $users[$row->user_id] = true;
+                $objTable->add_item((int) $row->user_id . ((int) $row->block === 1 ? ' (blocked)' : ''));
+                $objTable->add_item($e($row->name));
+                $objTable->add_item($e($row->email));
+                if ($members) {
+                    $target = 'administrator/index.php?option=com_ra_members&view=member&member_id=' . (int) $row->member_id;
+                    $objTable->add_item($this->toolsHelper->buildLink($target, (int) $row->member_id));
+                } else {
+                    $objTable->add_item((int) $row->member_id);
+                }
+                $objTable->add_item($e($row->membershipNo));
+                $objTable->add_item($e($row->memberRef));
+                $objTable->add_item($e($row->home_group));
+                $objTable->add_item($e($row->preferred_name));
+                $objTable->add_item((int) $row->state);
+                $objTable->add_item($row->created ? HTMLHelper::_('date', $row->created, 'd/m/y H:i') : '');
+                // A placeholder is created with the user (plg_user_ra_profiles) or by self-registration:
+                // it has no membership number and no memberRef
+                $isPlaceholder = trim((string) $row->membershipNo) === '' && trim((string) $row->memberRef) === '';
+                $objTable->add_item($isPlaceholder ? 'Placeholder' : 'Member');
                 $objTable->generate_line();
             }
-            $objTable->generate_table('Users with Multiple Profiles');
+            $objTable->generate_table('Profiles of users with more than one');
+            echo count($users) . ' users, ' . count($rows) . ' profiles.<br>';
+            echo '<p>A <b>Placeholder</b> beside a <b>Member</b> profile for the same user is normally a duplicate left by an import, ';
+            echo 'and can be deleted. Two <b>Member</b> profiles for one user are members who share an email address.</p>';
+            if ($members && $this->toolsHelper->isSuperuser()) {
+                $target = 'administrator/index.php?option=com_ra_members&task=system.attachSharedProfile';
+                echo '<p>To link a profile that has no Joomla user to an existing user (shared email address): ';
+                echo $this->toolsHelper->buildButton($target, 'Attach shared profile', false, 'granite') . '</p>';
+            }
         } else {
             echo 'No users found with multiple profiles<br>';
         }
         echo $this->toolsHelper->backButton('administrator/index.php?option=com_ra_tools&task=reports.checkDatabase');
-    }   
+    }
 
     public function showUsersWithoutProfile() {
         ToolBarHelper::title('Check Database Reports');
