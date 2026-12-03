@@ -1,4 +1,4 @@
-
+-- 02/12/26 CB include ra_organisations
 set FOREIGN_KEY_CHECKS=0;
 DROP TABLE IF EXISTS `#__ra_app_attempts`;
 DROP TABLE IF EXISTS `#__ra_app_codes`;
@@ -9,5 +9,6 @@ DROP TABLE IF EXISTS `#__ra_control`;
 DROP TABLE IF EXISTS `#__ra_emails`;
 DROP TABLE IF EXISTS `#__ra_groups`;
 DROP TABLE IF EXISTS `#__ra_logfile`;
+DROP TABLE IF EXISTS `#__ra_organisations`;
 DROP TABLE IF EXISTS `#__ra_nations`;
 set FOREIGN_KEY_CHECKS=1;

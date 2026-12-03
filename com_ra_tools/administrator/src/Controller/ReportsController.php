@@ -53,7 +53,7 @@ class ReportsController extends FormController {
         $wa->registerAndUseStyle('ramblers', 'com_ra_tools/ramblers.css');
         $this->breadcrumbs = $this->toolsHelper->buildLink('administrator/index.php', 'Home Dashboard');
         $this->breadcrumbs .= '>' . $this->toolsHelper->buildLink('administrator/index.php?option=com_ra_tools&view=dashboard', 'RA Dashboard');
-$this->breadcrumbs .= '>' . $this->toolsHelper->buildLink($this->back, 'System Reports');
+        $this->breadcrumbs .= '>' . $this->toolsHelper->buildLink($this->back, 'System Reports');
     }
 
     public function blockedUsers() {
