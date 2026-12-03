@@ -16,8 +16,8 @@
             <option value="Ramblers">Ramblers</option>
             <option value="RA Events">RA Events</option>
             <option value="RA Delivery">RA Delivery</option>
-            <option value="RA Members">RA Tools</option>
-            <option value="RA Tools">Ramblers</option>
+            <option value="RA Members">RA Members</option>
+            <option value="RA Tools">RA Tools</option>
             <option value="RA Walks">RA Walks</option>
     </field>
     <field name="title" 
