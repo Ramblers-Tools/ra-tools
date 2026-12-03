@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fieldset name="notifier"
+              label="Walk notification preferences">
+
+        <field
+            name="run_day"
+            type="list"
+            label="Please send it to me every"
+            description="The day of the week on which the notification email should be sent."
+            required="true"
+            default="1">
+            <option value="1">Monday</option>
+            <option value="2">Tuesday</option>
+            <option value="3">Wednesday</option>
+            <option value="4">Thursday</option>
+            <option value="5">Friday</option>
+            <option value="6">Saturday</option>
+            <option value="7">Sunday</option>
+        </field>
+
+        <field
+            name="lookahead_days"
+            type="number"
+            label="Look ahead"
+            description="Number of days into the future to search for walks."
+            required="true"
+            default="30"
+            min="1"
+            max="180"
+            step="1"
+            filter="integer" />
+
+        <field
+            name="days"
+            type="list"
+            label="The walk must be taking place on"
+            description="Select one or more days of the week."
+            required="true"
+            multiple="true"
+            class="inputbox">
+            <option value="1">Monday</option>
+            <option value="2">Tuesday</option>
+            <option value="3">Wednesday</option>
+            <option value="4">Thursday</option>
+            <option value="5">Friday</option>
+            <option value="6">Saturday</option>
+            <option value="7">Sunday</option>
+        </field>
+
+        <field
+            name="min"
+            type="number"
+            label="The minimum distance should be"
+            description="Minimum walk distance in miles."
+            required="true"
+            default="4"
+            min="4"
+            max="12"
+            step="1"
+            filter="integer" />
+
+        <field
+            name="max"
+            type="number"
+            label="The maximum distance should be"
+            description="Maximum walk distance in miles."
+            required="true"
+            default="10"
+            min="6"
+            max="50"
+            step="1"
+            filter="integer" />
+
+        <field
+            name="radius"
+            type="number"
+            label="They must be within"
+            description="Maximum distance in miles from the supplied postcode."
+            required="true"
+            default="20"
+            min="10"
+            max="80"
+            step="1"
+            filter="integer" />
+
+        <field
+            name="postcode"
+            type="text"
+            label="Postcode"
+            description="UK postcode used as the centre point for the search."
+            required="true"
+            maxlength="8"
+            size="8"
+            filter="string"
+            pattern="(?i)(GIR ?0AA|[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2})"
+            hint="e.g. ST7 4AB" />
+
+    </fieldset>
+</form>
