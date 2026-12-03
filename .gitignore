@@ -13,3 +13,7 @@ nbproject/
 
 # graphify output — regenerated locally, canonical copy lives in the vault
 graphify-out/
+
+# Local development only: Joomla copies the component manifest here when installing,
+# because this folder is symlinked into the local site. Not needed on target sites.
+/com_ra_tools/administrator/ra_tools.xml
