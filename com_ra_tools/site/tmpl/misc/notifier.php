@@ -46,8 +46,9 @@ HTMLHelper::_('form.token');
     <button type="submit" class="btn btn-primary">
         Save notification preferences
     </button>
-
+    <?php echo $this->toolsHelper->backButton('index.php'); ?>
     <input type="hidden" name="task" value="notifier.save">
     <?php echo HTMLHelper::_('form.token'); ?>
 
 </form>
+

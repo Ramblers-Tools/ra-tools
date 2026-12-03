@@ -1,11 +1,8 @@
 <?php
 
 /**
- * @package     com_ra_tools
- *
- * @copyright   Copyright (C) 2005 - 2019 Open Source Matters, Inc. All rights reserved.
- * @license     GNU General Public License version 2 or later; see LICENSE.txt
  * 10/08/26 CB Created
+ * 03/12/CB CB tidied
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Controller;
@@ -18,8 +15,6 @@ use Joomla\Database\DatabaseFactory;
 use Joomla\Database\DatabaseInterface;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsTable;
-use Ramblers\Component\Ra_tools\Site\Helpers\Walk;
-use Ramblers\Component\Ra_tools\Site\Helpers\Walkbase;
 
 class NotifierController extends FormController {
 
@@ -42,16 +37,16 @@ class NotifierController extends FormController {
         $wa->registerAndUseStyle('ramblers', 'com_ra_tools/ramblers.css');
     }
     public function save(){
-echo __file__ . ' save called<br>';
-$data = $this->input->post->get('jform', [], 'array');
+    echo __file__ . ' save called<br>';
+    $data = $this->input->post->get('jform', [], 'array');
 
-$data['days'] = json_encode(
+    $data['days'] = json_encode(
     array_values($data['days'] ?? []),
     JSON_THROW_ON_ERROR
-);
-$data['postcode'] = strtoupper(
-    preg_replace('/\s+/', ' ', trim($data['postcode']))
-);
-//            parent::save();
+    );
+    $data['postcode'] = strtoupper(
+        preg_replace('/\s+/', ' ', trim($data['postcode']))
+    );
+    //            parent::save();
     }
 }
