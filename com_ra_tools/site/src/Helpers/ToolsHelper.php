@@ -32,6 +32,7 @@
  * 28/11/26 CB quote values in buildGroups (no longer static), countGroupFollowers, expandArea,
  *             getNearestOrganisations, getVersions, lookupArea, lookupGroup, lookupUser
  * 28/11/26CB  resequence function in alpha order, add iconTaskButton, include RA Treasurer in showAccess
+ * 06/12/26 CB iconTaskButton renamed buildTaskIcon, takes component, validates parameters, adds aria-label
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -465,6 +466,81 @@ class ToolsHelper {
         $html .= '</form>';
 
         return $html;
+    }
+
+    /**
+     * Generate an icon button that submits a POST form, with the form token, to a Joomla controller task.
+     * Equivalent of buildTaskButton, but showing an icon (ra-icon-btn style from ramblers.css)
+     * and optionally asking for confirmation.
+     *
+     * @param string $option          Joomla component, e.g. com_ra_tools
+     * @param string $task            Controller task, e.g. gpxs.delete
+     * @param array  $params          Additional POST parameters
+     * @param string $icon            Icon class, e.g. 'fas fa-trash' or 'icon-trash'
+     * @param string $title           Tooltip, also used as the accessible label
+     * @param string $colour          ra-icon-btn colour class: ra-dark, ra-orange, ra-green or ra-red
+     * @param string $confirmMessage  If not blank, the user must confirm before the form is submitted
+     *
+     * @return string HTML form and button
+     */
+    public function buildTaskIcon(
+            string $option,
+            string $task,
+            array $params,
+            string $icon,
+            string $title,
+            string $colour = 'ra-dark',
+            string $confirmMessage = ''
+    ): string {
+
+        if (!preg_match('/^com_[a-z0-9_]+$/i', $option)) {
+            throw new \InvalidArgumentException('Invalid component');
+        }
+
+        if (!preg_match('/^[a-z0-9_]+\.[a-z0-9_]+$/i', $task)) {
+            throw new \InvalidArgumentException('Invalid task');
+        }
+
+        if (!in_array($colour, ['ra-dark', 'ra-orange', 'ra-green', 'ra-red'], true)) {
+            $colour = 'ra-dark';
+        }
+
+        $escape = static function ($value): string {
+            return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+        };
+
+        $out = '<form action="' . $escape(Route::_('index.php?option=' . $option)) . '" method="post" class="d-inline"';
+        if ($confirmMessage !== '') {
+            $out .= ' onsubmit="return confirm(' . $escape(json_encode($confirmMessage)) . ');"';
+        }
+        $out .= '>';
+        $out .= '<input type="hidden" name="task" value="' . $escape($task) . '">';
+
+        foreach ($params as $name => $value) {
+            if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', (string) $name)) {
+                throw new \InvalidArgumentException('Invalid parameter name');
+            }
+
+            if (in_array($name, ['task', 'option'], true)) {
+                throw new \InvalidArgumentException('Reserved parameter');
+            }
+
+            if (!is_scalar($value) && $value !== null) {
+                throw new \InvalidArgumentException('Invalid parameter value');
+            }
+
+            $out .= '<input type="hidden" name="' . $escape($name) . '" value="' . $escape($value) . '">';
+        }
+
+        // Joomla CSRF token
+        $out .= HTMLHelper::_('form.token');
+
+        $out .= '<button type="submit" class="ra-icon-btn ' . $escape($colour) . '"'
+                . ' title="' . $escape($title) . '" aria-label="' . $escape($title) . '">';
+        $out .= '<span class="' . $escape($icon) . '" aria-hidden="true"></span></button>';
+        $out .= '</form>';
+
+        return $out;
     }
 
     static function canDo($component) {
@@ -1147,30 +1223,6 @@ class ToolsHelper {
         $versions->component = $values->version;
         $versions->db_version = $item->db_version;
         return $versions;
-    }
-
-    /**
-     * Icon button that submits a POST form, with the form token, to a com_ra_events task
-     * (equivalent of ToolsHelper::buildTaskButton, but keeping the ra-icon-btn style)
-     */
-    public function iconTaskButton($task, array $params, $icon, $title, $colour, $confirmMessage = '') {
-        $e = static function ($value) {
-            return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-        };
-        $out = '<form action="' . $e(Route::_('index.php?option=com_ra_events')) . '" method="post" class="d-inline"';
-        if ($confirmMessage !== '') {
-            $out .= ' onsubmit="return confirm(' . $e(json_encode($confirmMessage)) . ');"';
-        }
-        $out .= '>';
-        $out .= '<input type="hidden" name="task" value="' . $e($task) . '">';
-        foreach ($params as $name => $value) {
-            $out .= '<input type="hidden" name="' . $e($name) . '" value="' . $e($value) . '">';
-        }
-        $out .= '<input type="hidden" name="' . Session::getFormToken() . '" value="1">';
-        $out .= '<button type="submit" class="ra-icon-btn ' . $e($colour) . '" title="' . $e($title) . '">';
-        $out .= '<span class="' . $e($icon) . '" aria-hidden="true"></span></button>';
-        $out .= '</form>';
-        return $out;
     }
 
     function imageButton($mode, $target, $newWindow = False) {

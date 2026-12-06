@@ -9,6 +9,9 @@ $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUO
 $itemId = (int) Joomla\CMS\Factory::getApplication()->input->getInt('Itemid', 0);
 $folderQuery = '&folder=' . rawurlencode($this->folder);
 $intro = (string) $this->params->get('page_intro', '');
+
+// ramblers.css provides the ra-icon-btn style used by ToolsHelper::buildTaskIcon
+$this->document->getWebAssetManager()->registerAndUseStyle('ramblers', 'com_ra_tools/ramblers.css');
 ?>
 
 <div class="com-ra-tools-gpxs">
@@ -63,20 +66,9 @@ $intro = (string) $this->params->get('page_intro', '');
                                 echo '<td><a href="' . Route::_('index.php?option=com_ra_tools&view=gpx&file=' . rawurlencode($item['filename']) . $folderQuery . '&Itemid=' . $itemId, false) . '">Edit</a></td>';
                             }
                             if ($this->canDelete) {
-                                ?>
-                                <td>
-                                    <form action="<?php echo Route::_('index.php?option=com_ra_tools&task=gpxs.delete&Itemid=' . $itemId, false); ?>" method="post" class="d-inline">
-                                        <input type="hidden" name="file" value="<?php echo $escape($item['filename']); ?>">
-                                        <input type="hidden" name="folder" value="<?php echo $escape($this->folder); ?>">
-                                        <input type="hidden" name="option" value="com_ra_tools">
-                                        <input type="hidden" name="Itemid" value="<?php echo $itemId; ?>">
-                                        <?php echo HTMLHelper::_('form.token'); ?>
-                                        <button type="submit" class="btn btn-danger btn-sm" title="Delete <?php echo $escape($item['filename']); ?>" aria-label="Delete <?php echo $escape($item['filename']); ?>" onclick="return confirm('Delete this GPX file?');">
-                                            <span class="fas fa-trash" aria-hidden="true"></span>
-                                        </button>
-                                    </form>
-                                </td>
-                                <?php
+                                echo '<td>' . $this->toolsHelper->buildTaskIcon('com_ra_tools', 'gpxs.delete',
+                                        ['file' => $item['filename'], 'folder' => $this->folder, 'Itemid' => $itemId],
+                                        'fas fa-trash', 'Delete ' . $item['filename'], 'ra-red', 'Delete this GPX file?') . '</td>';
                             }
                             // 
                             echo '<td>' . $this->toolsHelper->showLocation(
@@ -106,15 +98,7 @@ $intro = (string) $this->params->get('page_intro', '');
         . rawurlencode($this->folder) . '&Itemid=' . $itemId;
     echo $this->toolsHelper->buildButton($target, 'Show on a map');
     ?>
-    <?php 
-         /*
-         Not possible to user ToolsHelper::buildTaskButton: it escapes the button text, 
-         so it can’t render the trash icon, and it has no confirmation prompt or 
-         accessible-label option.
-        */  
-    
-    
-    if ($this->canManage) : ?>
+    <?php if ($this->canManage) : ?>
  
         <section class="com-ra-tools-gpxs__upload">
             <h2>Upload GPX files</h2>

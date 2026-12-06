@@ -43,6 +43,9 @@ class ReportsController extends FormController {
     protected $scope;
 
     public function __construct() {
+        if (!Factory::getApplication()->getIdentity()->authorise('core.manage', 'com_ra_tools')) {
+            throw new \RuntimeException('You are not authorised to access this resource.', 403);
+        }
         parent::__construct();
         $this->db = Factory::getContainer()->get('DatabaseDriver');
         $this->toolsHelper = new ToolsHelper;
