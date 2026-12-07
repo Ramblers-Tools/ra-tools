@@ -1,11 +1,6 @@
 <?php
 
 /**
- * @version     3.3.5
- * @package     com_ra_tools
- * @copyright   Copyright (C) 2020. All rights reserved.
- * @license     GNU General Public License version 2 or later; see LICENSE.txt
- * @author      Charlie Bigley <webmaster@bigley.me.uk> - https://www.developer-url.com
  * Invoked from controllers/dataload to import Users, will be passed 4 parameters:
  *  method_id, list_id, processing and filename
  * Data Type: 3 Download from Insight Hub
@@ -22,6 +17,8 @@
  * 12/07/24 CB in createProfile2, use enqueue message rather than display
  * 26/04/25 CB purgeProfile
  * 04/08/25 CB correct loop within loop when purging a profile
+ * 09/11/26 CB Replaced getDbo with DatabaseInterface
+ * 21/11/26 CB instantiating table class updated for Joomla 6
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -30,7 +27,6 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
-use Joomla\CMS\Table\Table;
 use \Joomla\CMS\User\User;
 use Joomla\Database\DatabaseInterface;
 use Ramblers\Component\Ra_mailman\Site\Helpers\Mailhelper;
@@ -120,7 +116,7 @@ class UserHelper {
 
     public function createProfile() {
         //    Create a record in ra_profiles
-        $db = Factory::getDbo();
+        $db = \Joomla\CMS\Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
         $user = Factory::getApplication()->getIdentity();
         $query = $db->getQuery(true);
         $date = Factory::getDate('now', Factory::getConfig()->get('offset'))->toSql(true);
@@ -138,13 +134,14 @@ class UserHelper {
 
     public function createProfile_2($user_id, $group_code) {
         // Fails to find Instance of table
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
         $data = array(
             'id' => $user_id,
             'home_group' => $db->quote($group_code),
             'groups_to_follow' => $db->quote($group_code),
             'preferred_name' => $db->quote($this->name),
         );
-        $table = Table::getInstance('Profile', 'Table');
+        $table = new \Ramblers\Component\Ra_tools\Site\Table\Ra_profilesTable($db);
         if (!$table->bind($data)) {
             $app->enqueueMessage('could not bind', 'error');
             return false;
@@ -162,7 +159,7 @@ class UserHelper {
     public function createProfile_1($user_id, $group_code) {
 //    Create a record in ra_profiles
         $user = Factory::getApplication()->getIdentity();
-        $db = Factory::getDbo();
+        $db = \Joomla\CMS\Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
         $query = $db->getQuery(true);
 
         // Prepare the insert query.
@@ -258,7 +255,7 @@ class UserHelper {
         $date = Factory::getDate();
         $params = '{"admin_style":"","admin_language":"","language":"","editor":"","timezone":""}';
         $password = '$2y$10$PCUXW4xpLTsLGmdJJ4NqUuuNSnpq7fBkZxB4XiqUNFq8tP1Ha3FHa'; // unspecifiedpassword
-        $db = Factory::getDbo();
+        $db = \Joomla\CMS\Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
         $query = $db->getQuery(true);
 
         // Prepare the insert query.
@@ -334,7 +331,7 @@ class UserHelper {
 
     protected function linkUser($group_id) {
         //  Links User to given group
-        $db = Factory::getDbo();
+        $db = \Joomla\CMS\Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
         $query = $db->getQuery(true);
         $query
                 ->insert($db->quoteName('#__user_usergroup_map'))
@@ -357,13 +354,6 @@ class UserHelper {
 //        echo $sql . '<br>';
         $this->user_id = (int) $this->toolsHelper->getValue($sql);
         return $this->user_id;
-//        $db = JFactory::getDbo();
-//        $query = $db->getQuery(true);
-//        $query->select('a.id');
-//        $query->from('`#__users` AS a');
-//        $query->where($db->qn('a.email') . ' = ' . $db->q($email));
-//        $db->setQuery($query);
-//        return $db->loadResult();
     }
 
     public function purgeProfiles() {

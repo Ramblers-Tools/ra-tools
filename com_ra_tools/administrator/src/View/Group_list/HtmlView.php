@@ -1,14 +1,10 @@
 <?php
 
 /**
- * @package     Mywalks.Administrator
- * @subpackage  com_ra_tools
- *
- * @copyright   Copyright (C) 2005 - 2019 Open Source Matters, Inc. All rights reserved.
- * @license     GNU General Public License version 2 or later; see LICENSE.txt
  * 10/07/23 CB add Cancel button
  * 17/07/23 Suppress menu side panel
  * 20/03/25 CB Return to Dashboard
+ * 23/11/26 CB new record - group.add, not group_list.add
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\View\Group_list;
@@ -113,7 +109,7 @@ class HtmlView extends BaseHtmlView {
         $canDo = ContentHelper::getActions('com_ra_tools');
 
         if ($canDo->get('core.create')) {
-            $toolbar->addNew('group_list.add');
+            $toolbar->addNew('group.add');
         }
 
         if ($canDo->get('core.edit.state')) {

@@ -53,8 +53,8 @@
             class="input-xxlarge"
             default=""
         />
-        <field name="latitude" label="Latitude" description="COM_RA_TOOLS_FORM_DESC_AREA_LATITUDE" />
-        <field name="longitude" label="Longitude" description="COM_RA_TOOLS_FORM_DESC_AREA_LONGITUDE"/>
+        <field name="latitude" label="Latitude" default="0" description="COM_RA_TOOLS_FORM_DESC_AREA_LATITUDE" />
+        <field name="longitude" label="Longitude" default="0" description="COM_RA_TOOLS_FORM_DESC_AREA_LONGITUDE"/>
         <field name="state" type="list" label="JSTATUS" description="JFIELD_PUBLISHED_DESC" class="inputbox" size="1" default="0">
             <option value="1">JPUBLISHED</option>
             <option value="0">JUNPUBLISHED</option>

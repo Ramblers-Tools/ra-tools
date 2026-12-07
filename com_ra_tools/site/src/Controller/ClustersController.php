@@ -12,11 +12,15 @@
  * 29/09/24 CB replace JPATH_SITE by JPATH_ROOT
  * 18/12/24 CB set up Nations
  * 14/03/26 CB get Clusters usingJsonHelper
+ * 28/11/26 CB removed public tasks update, init, checkSchema (and helpers checkColumn, checkTable):
+ *          no access checks; replaced by install SQL, admin clusters.updateClusters and the admin Cluster form
+ * 28/11/26 CB debug tasks email and showRemote restricted to Super Users, docs_duff deleted
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Controller;
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Uri\Uri;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
@@ -37,112 +41,15 @@ class ClustersController extends FormController {
         $wa->registerAndUseStyle('ramblers', 'com_ra_tools/ramblers.css');
     }
 
-    function checkColumn($table, $column, $mode, $details) {
-//  $mode = A: add the field
-//  $mode = U: update the field
-        $objHelper = new ToolsHelper;
-        $config = Factory::getConfig();
-        $database = $config->get('db');
-        $this->dbPrefix = $config->get('dbprefix');
-
-        $table_name = $this->dbPrefix . $table;
-        $sql = 'SELECT COUNT(COLUMN_NAME) ';
-        $sql .= "FROM information_schema.COLUMNS ";
-        $sql .= "WHERE TABLE_SCHEMA='" . $database . "' AND TABLE_NAME ='" . $this->dbPrefix . $table . "' ";
-        $sql .= "AND COLUMN_NAME='" . $column . "'";
-//    echo "$sql<br>";
-
-        $count = $objHelper->getValue($sql);
-        echo 'Seeking ' . $table_name . '/' . $column . ', count=' . $count . "<br>";
-        if (($mode == 'A') AND ($count == 1)) {
-            return true;
+    /**
+     * Debug tasks are only for Super Users
+     *
+     * @throws \RuntimeException 403 for anyone else
+     */
+    private function requireSuperuser(): void {
+        if (!$this->objHelper->isSuperuser()) {
+            throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
         }
-        if (($mode == 'U') AND ($count == 0)) {
-            echo 'Field ' . $column . ' not found in ' . $table_name . '<br>';
-            return false;
-        }
-
-        $sql = 'ALTER TABLE ' . $table_name . ' ' . $details;
-        echo "$sql<br>";
-        $response = $objHelper->executeCommand($sql);
-        if ($response) {
-            echo 'Success';
-        } else {
-            echo 'Failure';
-        }
-        echo ' for ' . $table_name . '<br>';
-        return $count;
-    }
-
-    function checkSchema() {
-        $details = '( `code` VARCHAR(3) NOT NULL DEFAULT "",'
-                . '`name` VARCHAR(20) NOT NULL,'
-                . '`contact_id` INT NULL,'
-                . '  PRIMARY KEY (`code`)'
-                . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;';
-        $details2 = 'INSERT INTO  `#__ra_clusters` (code,name) values ';
-        $details2 .= "('ME','Midlands and East'),";
-        $details2 .= "('N','North and North West'),";
-        $details2 .= "('SE','South East'),";
-        $details2 .= "('SSW','South and South West')";
-        $this->checkTable('ra_clusters', $details, '');
-        $this->checkColumn('ra_areas', 'cluster', 'A', "ADD cluster VARCHAR(3) NOT NULL DEFAULT '' AFTER co_url; ");
-        $this->checkColumn('ra_areas', 'chair_id', 'A', "ADD chair_id INT NOT NULL DEFAULT '0' AFTER cluster; ");
-        // $details2
-    }
-
-    function checkTable($table, $details, $details2 = '') {
-        $objHelper = new ToolsHelper;
-
-        $config = Factory::getConfig();
-        $database = $config->get('db');
-        $dbPrefix = $config->get('dbprefix');
-
-        $table_name = $dbPrefix . $table;
-        $sql = 'SELECT COUNT(COLUMN_NAME) ';
-        $sql .= "FROM information_schema.COLUMNS ";
-        $sql .= "WHERE TABLE_SCHEMA='" . $database . "' AND TABLE_NAME ='" . $table_name . "' ";
-        echo "$sql<br>";
-
-        $count = $objHelper->getValue($sql);
-        echo 'Seeking ' . $table_name . ', count=' . $count . "<br>";
-        if ($count > 0) {
-            return $count;
-        }
-        $sql = 'CREATE TABLE ' . $table_name . ' ' . $details;
-        echo "$sql<br>";
-        //       return;
-        $response = $objHelper->executeCommand($sql);
-        if ($response) {
-            echo 'Table created OK';
-        } else {
-            echo 'Failure';
-            return false;
-        }
-        if ($details2 != '') {
-            $sql = 'ALTER TABLE ' . $table_name . ' ' . $details2;
-            $response = $objHelper->executeCommand($sql);
-            if ($response) {
-                echo 'Table altered OK';
-            } else {
-                echo 'Failure';
-                return false;
-            }
-        }
-    }
-
-    public function docs_duff() {
-        $tool = JPATH_LIBRARIES . '/ramblers/directory/list.php';
-        //       echo "$tool<br>";
-        if (file_exists($tool)) {
-            die($tool . ' exists');
-            require_once($tool);
-            $dir = new RDirectoryList(array(".pdf", ".doc", ".docx", ".odt", ".zip", "png"));
-
-            $dir->listItems("images/com_ra_tools/packs");
-        }
-        echo "No file found for $tool<br>";
-        die(__FILE__);
     }
 
     public function docs() {
@@ -198,6 +105,7 @@ class ClustersController extends FormController {
     }
 
     public function email($email = 'charlie@bigley.me.uk') {
+        $this->requireSuperuser();
         $url = 'https://dns.google/resolve?type=MX&name=';
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url . $email);
@@ -226,53 +134,6 @@ class ClustersController extends FormController {
         $temp = json_decode($data);
         var_dump($temp);
         $summary = $temp->summary;
-    }
-
-    public function init() {
-        echo '<h3>Updating Areas and Nations</h3>';
-        $objHelper = new ToolsHelper;
-        $count = $objHelper->getValue('SELECT COUNT(code) FROM #__ra_clusters');
-        if ($count == 0) {
-            $details2 = 'INSERT INTO  `#__ra_clusters` (code,name) values ';
-            $details2 .= "('ME','Midlands and East'),";
-            $details2 .= "('N','North and North West'),";
-            $details2 .= "('SE','South East'),";
-            $details2 .= "('SSW','South and South West')";
-            $objHelper->executeCommand($details2);
-//$sql = "ALTER TABLE #__ra_areas ADD cluster VARCHAR(3) NOT NULL DEFAULT '' AFTER co_url;";
-//$objHelper->executeCommand($sql);
-//$sql = "ALTER TABLE #__ra_areas ADD chair_id INT NULL AFTER cluster;";
-//        $objHelper->executeCommand($sql);
-// $sql = 'UPDATE `#__ra_areas` SET cluster = "" WHERE code in ("BF","CH","DE",
-
-            $sql = 'UPDATE `#__ra_areas` SET cluster = "ME" WHERE code in ("LI","NP","NR","NE","SS","NS","WO")';
-            $objHelper->executeCommand($sql);
-            $sql = 'UPDATE `#__ra_areas` SET cluster = "SE" WHERE code in ("BU","CB","ES","WX","KT","IL","IW","NO","OX","SK","SR","SX")';
-            $objHelper->executeCommand($sql);
-            $sql = 'UPDATE `#__ra_areas` SET cluster = "SSW" WHERE code in ("AV","BK","CL","DN","DT","GR","IW","OX","SO","WE")';
-            $objHelper->executeCommand($sql);
-            $sql = 'UPDATE `#__ra_areas` SET cluster = "N" WHERE code in ("ER","MR","LD","LL","ML","MC","LN","NY","NN","SD","WR")'; //,"")';
-            $objHelper->executeCommand($sql);
-
-            $sql = 'UPDATE `#__ra_areas` SET cluster = "SC" WHERE nation_id=2';
-            $objHelper->executeCommand($sql);
-            $sql = 'UPDATE `#__ra_areas` SET cluster = "WA" WHERE nation_id=3';
-            $objHelper->executeCommand($sql);
-        } else {
-            echo $count . ' Clusters present<br>';
-        }
-        $count = $objHelper->getValue('SELECT COUNT(code) FROM #__ra_nations');
-        if ($count == 0) {
-            $details2 = 'INSERT INTO  `#__ra_nations` (code,name) values ';
-            $details2 .= "('EN','England'),";
-            $details2 .= "('SC','Scotland'),";
-            $details2 .= "('WA','Wales')";
-            $objHelper->executeCommand($details2);
-        } else {
-            echo $count . ' Nations present<br>';
-        }
-        $target = 'index.php?option=com_ra_tools&view=area_list';
-        echo $objHelper->backButton($target);
     }
 
     public function show() {
@@ -392,6 +253,7 @@ class ClustersController extends FormController {
     }
 
     public function showRemote($site_id=2){
+        $this->requireSuperuser();
 
 //         if (JDEBUG) {
 //            $message = 'Site id ' . $site_id . ', ';
@@ -408,27 +270,6 @@ class ClustersController extends FormController {
   //      $endpoint = '/api/index.php/v1/ra_tools/clusters';
   //      $data = $jsonHelper->fetchApiData($site_id, $endpoint, 1);
         var_dump($data);        
-    }
-
-    public function update() {
-        $app = Factory::getApplication();
-        $code = $app->input->getWord('code', '');
-        $contact = $app->input->getInt('contact', '0');
-        if ($contact == 0) {
-            echo '<b>Error</b> Contact is zero<br>';
-        } else {
-            if ($code == '') {
-                echo '<b>Error</b> Code is blank<br>';
-            } else {
-                echo '<h3>Updating cluster ' . $code . '</h3>';
-                $objHelper = new ToolsHelper;
-                $sql = 'UPDATE `#__ra_clusters` SET contact_id=' . $contact . ' WHERE code="' . $code . '"';
-                echo "$sql<br>";
-                $objHelper->executeCommand($sql);
-            }
-        }
-        $target = 'index.php?option=com_ra_tools&task=clusters.show';
-        echo $this->objHelper->backButton($target);
     }
 
 }

@@ -3,6 +3,129 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.5.0</version>
+        <date>2026-12-07</date>
+        <note>
+            <item><![CDATA[The Ramblers Tools app can send a route a member recorded on a group walk. Members who signed in to the app before this version are asked to sign in again]]></item>
+            <item><![CDATA[The app's walks feed includes the route recorded on a walk when the walk has no planned route]]></item>
+            <item><![CDATA[The app's Allow page says the app may send routes you record on group walks]]></item>
+            <item><![CDATA[A fresh install no longer fails on sites that already have the organisations table (for example from RA Mailman)]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.4.4</version>
+        <date>2026-12-06</date>
+        <note>
+            <item><![CDATA[Dashboard: link to Member Roles in the RA Members block]]></item>
+            <item><![CDATA[Reports need the Manage permission on RA Tools]]></item>
+            <item><![CDATA[GPX list: the delete button works, and Show on a map opens the map]]></item>
+            <item><![CDATA[Routes print page: removed the delete button, which did not work]]></item>
+            <item><![CDATA[API sites: the RA Members and RA Tools options show the right labels]]></item>
+            <item><![CDATA[Uninstalling RA Tools also removes its profile and organisations tables]]></item>
+            <item><![CDATA[Reports: users with more than one profile show every profile, and the duplicate names report lists the duplicates]]></item>
+            <item><![CDATA[Saving a new group, and saving API site, area, cluster, email and nation records, works again]]></item>
+            <item><![CDATA[The new-user notification email setting is labelled for membership imports too]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.4.3</version>
+        <date>2026-11-30</date>
+        <note>
+            <item><![CDATA[Member imports no longer show several technical messages for each new user]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.4.2</version>
+        <date>2026-11-29</date>
+        <note>
+            <item><![CDATA[Behind-the-scenes tidying of how links with tokens are built, and of the installer messages]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.4.1</version>
+        <date>2026-11-23</date>
+        <note>
+            <item><![CDATA[The area list shows correctly again]]></item>
+            <item><![CDATA[The app's walks feed includes the meeting time when it differs from the start time (for example, meeting at a station before the walk)]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.4.0</version>
+        <date>2026-11-19</date>
+        <note>
+            <item><![CDATA[The Ramblers Tools app can show footpath inspectors their inspection records. Members who signed in to the app before this version are asked to sign in again]]></item>
+            <item><![CDATA[The app's walks feed includes the walk's route (uploaded GPX and route page) from RA Tweaks Walk Routes]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.3.2</version>
+        <date>2026-11-16</date>
+        <note>
+            <item><![CDATA[My Bookings: corrected the wording when you have not organised any events, and put it on its own line]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.3.1</version>
+        <date>2026-11-16</date>
+        <note>
+            <item><![CDATA[Emailing an event's organiser when they have no email address now shows a message on the event page, instead of a page of technical details]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.3.0</version>
+        <date>2026-11-15</date>
+        <note>
+            <item><![CDATA[The Ramblers Tools app's walks feed includes the link the leader added in Walks Manager (often the route as a GPX file). Links to just a site's home page are left out]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.2.2</version>
+        <date>2026-11-15</date>
+        <note>
+            <item><![CDATA[App sign-in: the login form is on the app's sign-in page, so a wrong password shows the same page again with a message, instead of the full website login page]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.2.1</version>
+        <date>2026-11-15</date>
+        <note>
+            <item><![CDATA[App bookings include the event's booking information (payment details) for the member who booked, but not while they're on the waiting list]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.2.0</version>
+        <date>2026-11-14</date>
+        <note>
+            <item><![CDATA[Members can sign in to the Ramblers Tools app (iPhone and Android) with their website account, including Single Sign On, and see their event bookings in the app]]></item>
+            <item><![CDATA[New page for members to see and remove their app sign-ins: index.php?option=com_ra_tools&task=app.signins]]></item>
+            <item><![CDATA[App sign-ins stop working when a member's password is changed, or they are blocked or deleted]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.1.0</version>
         <date>2026-11-09</date>
         <note>

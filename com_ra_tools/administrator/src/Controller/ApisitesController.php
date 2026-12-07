@@ -13,6 +13,9 @@
  * 13/07/26 CB use SmtpHelper, not ActivityHelper
  * 23/08/26 CB refreshMembers added
  * 05/08/26 CB enqueue any error messages from SmtpHelper
+ * 09/11/26 CB Replaced getDbo with DatabaseInterface
+ * 28/11/26 CB testDeliveryActivity requires POST, token and core.edit on com_ra_delivery
+ * 28/11/26 CB delete/publish: integer ids, token and permission checks
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Controller;
@@ -32,6 +35,7 @@ use Ramblers\Component\Ra_delivery\Site\Helper\SmtpHelper;
 use Ramblers\Component\Ra_events\Site\Helpers\EventsHelper;
 use Ramblers\Component\Ra_members\Site\Helper\LoadHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
+use Ramblers\Component\Ra_tools\Site\Helpers\JsonHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsTable;
 
 /**
@@ -48,7 +52,7 @@ class ApisitesController extends AdminController {
 
     public function __construct() {
         parent::__construct();
-        $this->db = Factory::getDbo();
+        $this->db = \Joomla\CMS\Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
         $this->toolsHelper = new ToolsHelper;
         $this->app = Factory::getApplication();
         $wa = Factory::getApplication()->getDocument()->getWebAssetManager();
@@ -60,11 +64,15 @@ class ApisitesController extends AdminController {
     }
 
     private function changeState($id, $from, $to) {
+        $id = (int) $id;
         $sql = 'SELECT url, state FROM #__ra_api_sites WHERE id=' . $id;
         $item = $this->toolsHelper->getItem($sql);
+        if (!$item) {
+            return;
+        }
         $message = '"' . $item->url . '" ';
         if ($item->state == $from) {
-            $sql = 'UPDATE #__ra_api_sites SET state=' . $to . ' WHERE id=' . $id;
+            $sql = 'UPDATE #__ra_api_sites SET state=' . (int) $to . ' WHERE id=' . $id;
             $message .= ToolsHelper::stateDescription($to);
         } else {
             Factory::getApplication()->enqueueMessage($message . 'is already ' . ToolsHelper::stateDescription($to));
@@ -75,10 +83,17 @@ class ApisitesController extends AdminController {
     }
 
     public function delete() {
-        $primary_keys = $this->input->post->get('cid', array(), 'array');
+        $this->checkToken();
+        if (!$this->app->getIdentity()->authorise('core.delete', 'com_ra_tools')) {
+            throw new \RuntimeException(Text::_('JLIB_APPLICATION_ERROR_DELETE_NOT_PERMITTED'), 403);
+        }
+        $primary_keys = ArrayHelper::toInteger($this->input->post->get('cid', array(), 'array'));
         $sql = 'SELECT url, state FROM #__ra_api_sites WHERE id=';
         foreach ($primary_keys as $id) {
             $item = $this->toolsHelper->getItem($sql . $id);
+            if (!$item) {
+                continue;
+            }
             $message = '"' . $item->url . '" ';
 
             if ($item->state == 0) {
@@ -139,7 +154,11 @@ class ApisitesController extends AdminController {
     }
 
     public function publish() {
-        $primary_keys = $this->input->post->get('cid', array(), 'array');
+        $this->checkToken();
+        if (!$this->app->getIdentity()->authorise('core.edit.state', 'com_ra_tools')) {
+            throw new \RuntimeException(Text::_('JLIB_APPLICATION_ERROR_EDITSTATE_NOT_PERMITTED'), 403);
+        }
+        $primary_keys = ArrayHelper::toInteger($this->input->post->get('cid', array(), 'array'));
 
         switch ($this->task) {
             case 'publish':
@@ -163,8 +182,22 @@ class ApisitesController extends AdminController {
     }
 
     public function refreshEvents() {
-        $mode = Factory::getApplication()->input->getInt('mode', '1');
-        $id = Factory::getApplication()->input->getInt('id', '0');
+        $input = $this->app->input;
+        $isPost = strtoupper($input->getMethod()) === 'POST';
+        $mode = $isPost ? $input->post->getInt('mode', 0) : $input->getInt('mode', 1);
+
+        if ($mode === 2) {
+            if (!$isPost) {
+                throw new \RuntimeException('POST request required', 405);
+            }
+
+            $this->checkToken('post');
+            $this->requireUpdateAccess('com_ra_events');
+            $id = $input->post->getInt('id', 0);
+        } else {
+            $id = $input->getInt('id', 0);
+        }
+
         if ($id == 0) {
             Factory::getApplication()->enqueueMessage('Site id is zero', 'error');
             echo $this->toolsHelper->backButton($this->back);
@@ -199,7 +232,20 @@ class ApisitesController extends AdminController {
                 echo $this->toolsHelper->backButton($back);
                 return;
             } elseif ($mode == 3) {
-                $eventsHelper->showFirst($id, $events);
+                $jsonHelper = new JsonHelper;
+                $jsonHelper->showFirst($id, $events);
+                echo $this->toolsHelper->backButton($this->back);
+                $target = 'administrator/index.php?option=com_ra_tools&task=apisites.refreshEvents&mode=1&id=' . $id;
+                echo $this->toolsHelper->buildButton($target, 'Show all');
+                if ($this->app->getIdentity()->authorise('core.edit', 'com_ra_events')) {
+                    echo $this->toolsHelper->buildTaskButton(
+                        'com_ra_tools',
+                        'apisites.refreshEvents',
+                        'Refresh',
+                        ['mode' => 2, 'id' => (int) $id],
+                        'forest'
+                    );
+                }
                 return;
             } else {
                 $eventsHelper->dumpShared($id, $events);
@@ -215,7 +261,13 @@ class ApisitesController extends AdminController {
     }
 
     public function refreshMembers(){
-        $id = $this->app->input->getInt('id', 0);
+        if (strtoupper($this->app->input->getMethod()) !== 'POST') {
+            throw new \RuntimeException('POST request required', 405);
+        }
+
+        $this->checkToken('post');
+        $this->requireUpdateAccess('com_ra_members');
+        $id = $this->app->input->post->getInt('id', 0);
 
         if ($id === 0) {
             $this->app->enqueueMessage('Site id is zero', 'error');
@@ -236,8 +288,17 @@ class ApisitesController extends AdminController {
         return;
     }
 
+    private function requireUpdateAccess(string $component): void {
+        if (!$this->app->getIdentity()->authorise('core.edit', $component)) {
+            throw new \RuntimeException('Update access denied for ' . $component . '.', 403);
+        }
+    }
+
     public function testDeliveryActivity() {
-        $id = $this->app->input->getInt('id', 0);
+        // Polling writes delivery events and can block users: POST + token only
+        $this->checkToken('post');
+        $this->requireUpdateAccess('com_ra_delivery');
+        $id = $this->app->input->post->getInt('id', 0);
 
         if ($id === 0) {
             $this->app->enqueueMessage('Site id is zero', 'error');

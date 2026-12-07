@@ -32,12 +32,6 @@ class PlgUserRaProfiles extends CMSPlugin implements SubscriberInterface {
      * @return  void
      */
     public function onUserAfterSave(...$arguments): void {
-        Log::add('RA Profiles diagnostic: legacy onUserAfterSave invoked.', Log::INFO, 'ra_tools');
-        if (isset($this->app) && is_object($this->app)
-                && method_exists($this->app, 'enqueueMessage')) {
-            $this->app->enqueueMessage('RA Profiles diagnostic: user-save handler invoked.', 'notice');
-        }
-
         // Joomla 4/5/6 may pass an event object; older dispatchers pass the
         // four legacy arguments directly.
         if (count($arguments) === 1 && is_object($arguments[0])
@@ -59,13 +53,6 @@ class PlgUserRaProfiles extends CMSPlugin implements SubscriberInterface {
 
         try {
             (new PersonHelper())->ensurePlaceholderProfile($userId, $name);
-            if (isset($this->app) && is_object($this->app)
-                    && method_exists($this->app, 'enqueueMessage')) {
-                $this->app->enqueueMessage(
-                        'RA profile placeholder created for Joomla user ' . $userId . '.',
-                        'message'
-                );
-            }
         } catch (\Throwable $exception) {
             Log::add(
                     'Unable to create RA profile placeholder for Joomla user ' . $userId

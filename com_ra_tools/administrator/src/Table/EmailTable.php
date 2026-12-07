@@ -1,13 +1,10 @@
 <?php
 
 /**
- * @version    4.5.6
- * @package    com_ra_tools
- * @author     Charlie Bigley <charlie@bigley.me.uk>
- * @copyright  2025 Charlie Bigley
- * @license    GNU General Public License version 2 or later; see LICENSE.txt
  * 08/06/25 CB change date logic in bind
  * 08/12/25 CB upload attachments to /images
+ * 21/11/26 CB instantiating table class updated for Joomla 6
+ * 30/11/26 CB getDatabase() is not a Table method: use the container database
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Table;
@@ -24,6 +21,7 @@ use \Joomla\CMS\Versioning\VersionableTableInterface;
 use Joomla\CMS\Tag\TaggableTableInterface;
 use Joomla\CMS\Tag\TaggableTableTrait;
 use \Joomla\Database\DatabaseDriver;
+use Joomla\Database\DatabaseInterface;
 use \Joomla\CMS\Filter\OutputFilter;
 use \Joomla\CMS\Filesystem\File;
 use \Joomla\Registry\Registry;
@@ -315,7 +313,7 @@ class EmailTable extends Table implements VersionableTableInterface, TaggableTab
      */
     protected function _getAssetParentId($table = null, $id = null) {
         // We will retrieve the parent-asset from the Asset-table
-        $assetParent = Table::getInstance('Asset');
+        $assetParent = new \Joomla\CMS\Table\Asset(Factory::getContainer()->get(DatabaseInterface::class));
 
         // Default: if no asset-parent can be found we take the global asset
         $assetParentId = $assetParent->getRootId();

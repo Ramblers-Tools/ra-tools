@@ -1,6 +1,6 @@
 <?php
 
-/*
+/**
  * Installation script
  * 09/07/25 CB recreated from event script
  * 31/07/25 CB deleteView
@@ -13,6 +13,7 @@
  * 30/08/26 CB consolidate installed component version lookup
  * 22/09/26 CB remove dependcies of plugins (needed by mailman)
  * 19/10/26 CB remove updateSites, updateGroups, schema checking
+ * 09/11/26 CB Updates for Joomla 6 compatibility
  */
 
 \defined('_JEXEC') or die;
@@ -30,14 +31,12 @@ use Joomla\Database\ParameterType;
 
 class Com_Ra_toolsInstallerScript {
 
-    private const VERSION_REQUIRING_NO_PROCESSING = '3.7.4';
+    private const VERSION_REQUIRING_NO_PROCESSING = '4.1.4';
 
     private $component;
     private $current_version;
     protected $deleteFiles = array();
     protected $deleteFolders = array();
-    private $minimumJoomlaVersion = '4.0';
-    private $minimumPHPVersion = JOOMLA_MINIMUM_PHP;
     private $reconfigure_message = false;
 
     function buildButton($url, $text, $newWindow = 0, $colour = '') {
@@ -94,7 +93,7 @@ class Com_Ra_toolsInstallerScript {
     }
 
     private function checkColumnExists($table, $column) {
-        $config = JFactory::getConfig();
+        $config = \Joomla\CMS\Factory::getConfig();
         $database = $config->get('db');
         $this->dbPrefix = $config->get('dbprefix');
 
@@ -110,7 +109,7 @@ class Com_Ra_toolsInstallerScript {
 
     function checkTable($table, $details, $details2 = '') {
 
-        $config = JFactory::getConfig();
+        $config = \Joomla\CMS\Factory::getConfig();
         $database = $config->get('db');
         $this->dbPrefix = $config->get('dbprefix');
 
@@ -220,7 +219,7 @@ class Com_Ra_toolsInstallerScript {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         $query = $db->getQuery(true);
         $db->setQuery($sql);
-        return $db->loadResult();
+        return $db->loadResult(); 
     }
 
     public function install($parent): bool {
@@ -242,23 +241,28 @@ class Com_Ra_toolsInstallerScript {
     }
 
     public function postflight($type, $parent) {
-//        $this->message('Postflight RA Tools (com_ra_tools).');
-
         if ($type == 'uninstall') {
             return true;
         }
+
         try {
             $installedVersion = $this->getInstalledComponentVersion();
         } catch (\RuntimeException $exception) {
             return $this->fail($exception->getMessage());
         }
 
-//        $this->message('com_ra_tools is now at ' . ($installedVersion ?? 'not recorded') . '.');
+        $this->message('com_ra_tools is now at ' . ($installedVersion ?? 'not recorded') . '.');
+        if ($this->reconfigure_message == true) {
+            $this->message('Version was originally ' . $this->current_version
+                    . '; version ' . self::VERSION_REQUIRING_NO_PROCESSING
+                    . ' or later is required to skip upgrade processing.');
+            $this->red('Please review and update the configuration settings for com_ra_tools.');
+        }
         return true;
     }
 
     public function preflight($type, $parent): bool {
-        $this->message('Preflight RA Tools (type=' . $type . ').');
+        $this->message('Preflight RA Tools component (type=' . $type . ').');
         if ($type == 'uninstall') {
             return true;
         }
@@ -271,16 +275,18 @@ class Com_Ra_toolsInstallerScript {
             }
 
             if ($this->current_version === null) {
-                return $this->message('Installer could not find readable version information for com_ra_tools.');
+                $this->message('Installer could not find readable version information for com_ra_tools.');
             }
 
             $this->message('com_ra_tools already present, version=' . $this->current_version . '.');
         }
+
         if ($type == 'install') {
             return true;
         }
+
         if ($this->current_version === null) {
-            return $this->message('Installer could not find the existing com_ra_tools installation.');
+            $this->message('Installer could not find the existing com_ra_tools installation.');
         }
 
         $this->reconfigure_message = false;
@@ -292,10 +298,8 @@ class Com_Ra_toolsInstallerScript {
             $this->message('Version was originally ' . $this->current_version
                     . '; version ' . self::VERSION_REQUIRING_NO_PROCESSING
                     . ' or later is required to skip upgrade processing.');
- //           if (version_compare($this->current_version, '3.5.2', 'le')) {
- //               $this->checkColumn('ra_emails', 'addressee_email', 'U', 'TEXT; ');
- //               $this->checkColumn('ra_clusters', 'website', 'A', 'VARCHAR(100) NOT NULL AFTER area_list; ');
-//            }
+
+
         }
 
         return true;
@@ -318,7 +322,7 @@ class Com_Ra_toolsInstallerScript {
     }
 
     public function update($parent): bool {
-        echo '<p>Updating RA Tools (com_ra_tools)</p>';
+        $this->message('Updating RA Tools (com_ra_tools)');
         return true;
     }
 

@@ -5,6 +5,7 @@
  * 18/10/26 CB Created from com_ra_mailman script
  *             Deleted schema updates
  * 
+ * 28/11/26 CB postflight: delete redundant site/tmpl/emailform/default.xml
  */
 \defined('_JEXEC') or die;
 
@@ -19,9 +20,10 @@ use Joomla\Database\ParameterType;
 
 class Pkg_Ra_toolsInstallerScript {
 
-    private $minimumJoomlaVersion = '4.2';
+    private const VERSION_REQUIRING_NO_PROCESSING = '4.1.4';
+
+    private $minimumJoomlaVersion = '5.4';
     private $minimumPHPVersion = JOOMLA_MINIMUM_PHP;
-    private $minimumToolsVersion = '4.0.0';
     private $reconfigure_message;
     private $current_version;
     private $version_required;
@@ -230,6 +232,17 @@ class Pkg_Ra_toolsInstallerScript {
             return true;
         }
 
+        // current_version is only set by preflight on an update, not a fresh install
+        if ($this->current_version !== null && version_compare($this->current_version, '3.3.7', 'le')) {
+            $this->message('Sites have been updated');
+            $this->reconfigure_message = true;
+        }
+        if ($this->reconfigure_message == true) {
+            $this->message('Version was originally ' . $this->current_version
+                    . '; version ' . self::VERSION_REQUIRING_NO_PROCESSING
+                    . ' or later is required to skip upgrade processing.');
+        }
+
         // Runs on every install/update and is safe to re-run. The 5.1.2 update SQL also
         // adds contact_id, but this covers sites where that file did not run.
         if ($this->checkColumn('ra_mail_shots', 'contact_id', 'A', 'INT NULL AFTER attachment; ')) {
@@ -247,11 +260,23 @@ class Pkg_Ra_toolsInstallerScript {
         } else {
             $this->message('Mailshot Contact override will not be saved until ra_mail_shots.contact_id is added', 'warning');
         }
-
+        if ($this->getVersion('com_ra_events')) {
+            if (version_compare($this->current_version, '4.1.1', 'le')) {
+                $this->checkColumn('ra_ice_contacts', 'created_by', 'A', 'INT NOT NULL DEFAULT 0 AFTER `created`; ');
+                $this->checkColumn('ra_ice_contacts', 'modified_by', 'A', 'INT NOT NULL DEFAULT 0 AFTER `modified`; ');
+                $this->checkColumn('ra_ice_contacts', 'expiry_date', 'A', 'DATETIME NULL AFTER `modified_by`; ');
+            }
+        }
         $componentVersion = $this->getVersion('com_ra_tools') ?? 'not recorded';
         $this->message('com_ra_tools is now at ' . $componentVersion);
         if ($this->reconfigure_message == true) {
             $this->red('Please review and update the configuration settings for com_ra_tools.');
+        }
+
+        // Redundant menu-item layout left by earlier versions of com_ra_tools
+        $obsolete = '/components/com_ra_tools/tmpl/emailform/default.xml';
+        if (file_exists(JPATH_ROOT . $obsolete)) {
+            $this->deleteFile($obsolete);
         }
 
         $this->activateAdminTemplate();

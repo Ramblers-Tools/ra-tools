@@ -1,11 +1,6 @@
 <?php
 
 /**
- * @version     3.3.11
- * @package     com_ra_tools
- * @copyright   Copyright (C) 2020. All rights reserved.
- * @license     GNU General Public License version 2 or later; see LICENSE.txt
- * @author      Charlie <webmaster@bigley.me.uk> - https://www.stokeandnewcastleramblers.org.uk
  * 19/06/21 only seek active contacts
  * 02/12/21 correction for email_to
  * 17/12/12 email using contacts form
@@ -18,6 +13,8 @@
  * 16/01/24 CB only show if in category committee
  * 29/03/24 CB show even if Role is blank
  * 08/06/25 CB don't attempt to update contact if UserId is not found
+ * 09/11/26 CB Updates for Joomla 6 compatibility
+ * 28/11/26 CB remove attempt to update email addess on contact)_details
  */
 // No direct access
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
@@ -27,7 +24,7 @@ defined('_JEXEC') or die;
 $objHelper = new ToolsHelper;
 echo '<h2>' . $this->params->get('page_title') . '</h2>';
 
-$app = JFactory::getApplication();
+$app = \Joomla\CMS\Factory::getApplication();
 $menu_params = $app->getMenu()->getActive()->getParams(); #
 $sort = $menu_params->get('sort', 0);
 $intro = $menu_params->get('page_intro', '');
@@ -73,7 +70,7 @@ $sql .= 'AND cat.extension="com_contact" ';
 $sql .= 'AND cat.title="committee" ';
 $sql .= 'ORDER BY ' . $order;
 if (JDEBUG) {
-    JFactory::getApplication()->enqueueMessage('sql=' . $sql, 'message');
+    \Joomla\CMS\Factory::getApplication()->enqueueMessage('sql=' . $sql, 'message');
 }
 
 $rows = $objHelper->getRows($sql);
@@ -100,14 +97,9 @@ foreach ($rows as $row) {
         if ($row->email_to == '') {
             $objTable->add_item('');
         } else {
-            $objTable->add_item(JHtml::_('email.cloak', $row->email_to, 1, 'Send email', 0));
+            $objTable->add_item(\Joomla\CMS\HTML\HTMLHelper::_('email.cloak', $row->email_to, 1, 'Send email', 0));
         }
     } else {
-        if (($row->email_to == '') AND ($row->UserId > 0)) {
-            $sql = 'UPDATE #__contact_details SET email_to="' . $row->email . '" WHERE id=' . $row->UserId;
-            $objHelper = new ToolsHelper;
-            $objHelper->executeCommand($sql);
-        }
         $objTable->add_item($objHelper->buildLink($target . $row->id, "Email"));
     }
     $objTable->generate_line();
