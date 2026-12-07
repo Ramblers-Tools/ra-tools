@@ -3,6 +3,70 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.4.5</version>
+        <date>2026-12-07</date>
+        <note>
+            <item><![CDATA[Walk notifier: members can register to be emailed about walks that suit them, choosing the day it is sent, how many weeks ahead to look, which days they walk, a distance range, and how far from their postcode]]></item>
+            <item><![CDATA[New admin view Walk Notifiers lists the members who have registered, and can be searched]]></item>
+            <item><![CDATA[Housekeeping plugin 1.1.0 adds the command ra-tools.walksnotify, to be run each night from cron, which sends each registered member their matching walks]]></item>
+            <item><![CDATA[The organisations table is now installed and removed by RA Tools]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.4.4</version>
+        <date>2026-11-30</date>
+        <note>
+            <item><![CDATA[Report of users with more than one profile now lists every profile of each user, marks placeholder profiles, and links to attaching a shared profile]]></item>
+            <item><![CDATA[Duplicate names report lists the duplicate records again, and copes when there are none]]></item>
+            <item><![CDATA[The notification email setting is labelled for both new users and membership imports]]></item>
+            <item><![CDATA[Tables use Joomla's standard database connection, ready for Joomla 6]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.4.3</version>
+        <date>2026-11-30</date>
+        <note>
+            <item><![CDATA[The RA profiles user plugin no longer shows diagnostic messages]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.4.2</version>
+        <date>2026-11-29</date>
+        <note>
+            <item><![CDATA[Encoding and decoding of tokens moved into a new TokenHelper, shared by the admin controllers and reports]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.4.1</version>
+        <date>2026-11-23</date>
+        <note>
+            <item><![CDATA[Area list fixed: the API key is read through JsonHelper, and sorting by website works again]]></item>
+            <item><![CDATA[GPX files: a file can be deleted from the list, by users with permission, after confirming]]></item>
+            <item><![CDATA[Installer script tidied up]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.4.0</version>
+        <date>2026-11-18</date>
+        <note>
+            <item><![CDATA[App sign-in asks permission to see bookings and, for footpath inspectors, footpath inspection records. Sign-ins from before keep access to bookings only, so the app must sign in again to read footpath records]]></item>
+            <item><![CDATA[The Ramblers Tools app's walks feed includes the walk's route (uploaded GPX and route page) from Walk Routes]]></item>
+            <item><![CDATA[The walks feed includes the meeting time when it differs from the start time, for example a linear walk that meets at a station earlier]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.3.2</version>
         <date>2026-11-16</date>
         <note>
