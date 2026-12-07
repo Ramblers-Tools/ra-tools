@@ -139,5 +139,58 @@ class HtmlView extends BaseHtmlView {
         }
     }
 
+
+
+
+    function postcodeToLatLng($postcode){
+        // Remove spaces and trim input
+        $postcode = strtoupper(preg_replace('/\s+/', '', trim($postcode)));
+
+        if (empty($postcode)) {
+            echo 'Postcode is empty<br>';
+            return false;
+        }
+
+        $url = 'https://api.postcodes.io/postcodes/' . urlencode($postcode);
+
+        // Use cURL
+        $ch = curl_init($url);
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_USERAGENT => 'RamblersLibrary/1.0'
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+
+        curl_close($ch);
+
+        if ($response === false || $httpCode !== 200) {
+            error_log("Postcode lookup failed: $postcode HTTP $httpCode $curlError");
+            echo "Postcode lookup failed for $postcode<br>";
+            return false;
+        }
+
+        $data = json_decode($response, true);
+
+        if (
+            !isset($data['status']) ||
+            $data['status'] !== 200 ||
+            empty($data['result'])
+        ) {
+            return false;
+        }
+
+        return [
+            'latitude'  => $data['result']['latitude'],
+            'longitude' => $data['result']['longitude']
+        ];
+    }
+
 }
 

@@ -20,14 +20,14 @@
         </field>
 
         <field
-            name="lookahead_days"
+            name="lookahead_weeks"
             type="number"
-            label="Look ahead"
-            description="Number of days into the future to search for walks."
+            label="Look ahead weeks"
+            description="Number of weeks into the future to search for walks (up to 26)."
             required="true"
-            default="30"
+            default="4"
             min="1"
-            max="180"
+            max="26"
             step="1"
             filter="integer" />
 
@@ -51,7 +51,7 @@
         <field
             name="min"
             type="number"
-            label="The minimum distance should be"
+            label="The minimum length (miles)"
             description="Minimum walk distance in miles."
             required="true"
             default="4"
@@ -63,7 +63,7 @@
         <field
             name="max"
             type="number"
-            label="The maximum distance should be"
+            label="The maximum length (miles)"
             description="Maximum walk distance in miles."
             required="true"
             default="10"
@@ -75,8 +75,8 @@
         <field
             name="radius"
             type="number"
-            label="They must be within"
-            description="Maximum distance in miles from the supplied postcode."
+            label="They must start within (miles)"
+            description="Maximum distance in miles from the supplied postcode to the start of the walk."
             required="true"
             default="20"
             min="10"
@@ -95,6 +95,25 @@
             filter="string"
             pattern="(?i)(GIR ?0AA|[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2})"
             hint="e.g. ST7 4AB" />
+
+        <field
+            name="state"
+            type="radio"
+            label="Send notifications"
+            description="Set to No to stop notifications without losing your preferences."
+            layout="joomla.form.field.radio.switcher"
+            default="1"
+            filter="integer">
+            <option value="0">No</option>
+            <option value="1">Yes</option>
+        </field>
+        <field name="terms" 
+               type="radio" 
+               required="true" 
+               label="Terms and Conditions" 
+               >
+          <option value="1">I agree to my data being held in this website for the purpose of managing my booking, and in accordance with the Terms and Conditions.</option>
+        </field>
 
     </fieldset>
 </form>

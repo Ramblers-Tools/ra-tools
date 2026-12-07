@@ -1,54 +1,47 @@
 <?php
 
+/**
+ * 06/12/26 CB created
+ * 07/12/26 CB create the feed after its source is set, apply date, day and distance filters
+ * 07/12/26 CB use the preferences of the logged in user, as saved by view Notifier
+ */
+// No direct access
+defined('_JEXEC') or die;
+
 use Joomla\CMS\Factory;
-use Joomla\CMS\Form\Form;
-use Joomla\CMS\HTML\HTMLHelper;
-use Joomla\CMS\Uri\Uri;
+use Joomla\CMS\Router\Route;
+use Ramblers\Component\Ra_tools\Site\Helpers\NotifierHelper;
 
-echo '<h2>Walks notifier</h2>';
-// Create the Joomla form from notifier.xml.
-$form = Form::getInstance(
-    'com_walks.notifier',
-    JPATH_COMPONENT . '/forms/notifier.xml',
-    ['control' => 'jform']
-);
+$app = Factory::getApplication();
+$user = $app->getIdentity();
+$itemId = $app->getInput()->getInt('Itemid', 0);
+$notifierUrl = Route::_('index.php?option=com_ra_tools&view=notifier' . ($itemId > 0 ? '&Itemid=' . $itemId : ''));
 
-// Optional: bind existing values when editing a notification.
-if (!empty($this->item)) {
-    $data = (array) $this->item;
+echo '<h2>Walks matching your preferences</h2>';
 
-    // The database contains days as JSON.
-    if (isset($data['days']) && is_string($data['days'])) {
-        $data['days'] = json_decode($data['days'], true) ?: [];
-    }
-
-    $form->bind($data);
+if ($user->guest) {
+    echo '<p>Please log in to see walks matching your preferences</p>';
+    return;
 }
 
-// CSRF protection.
-HTMLHelper::_('form.token');
+$prefs = NotifierHelper::getPreferences((int) $user->id);
+if ($prefs === null) {
+    echo '<p>You have not yet set up your walk notification preferences</p>';
+    echo $this->toolsHelper->buildButton($notifierUrl, 'Set up preferences');
+    return;
+}
 
-?>
+echo '<p>' . htmlspecialchars(NotifierHelper::describe($prefs), ENT_QUOTES, 'UTF-8') . '</p>';
 
-<form
-    action="<?php echo htmlspecialchars(Uri::getInstance()->toString(), ENT_QUOTES, 'UTF-8'); ?>"
-    method="post"
-    id="walk-notifier-form"
-    class="form-validate">
+$objFeed = NotifierHelper::buildFeed($prefs);
+if ($objFeed === null) {
+    echo '<p>The position of postcode ' . htmlspecialchars((string) $prefs->postcode, ENT_QUOTES, 'UTF-8')
+    . ' could not be found</p>';
+} else {
+    $display = new RJsonwalksStdFulldetails();
+    $display->displayGradesIcon = false;
+    $display->emailDisplayFormat = 2;      // don't show actual email addresses
+    $objFeed->Display($display);           // display walks information
+}
 
-    <p>
-        I would like to be sent a weekly email with details about
-        nearby walks I may be interested in.
-    </p>
-
-    <?php echo $form->renderFieldset('notifier'); ?>
-
-    <button type="submit" class="btn btn-primary">
-        Save notification preferences
-    </button>
-    <?php echo $this->toolsHelper->backButton('index.php'); ?>
-    <input type="hidden" name="task" value="notifier.save">
-    <?php echo HTMLHelper::_('form.token'); ?>
-
-</form>
-
+echo $this->toolsHelper->buildButton($notifierUrl, 'Change preferences');

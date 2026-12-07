@@ -3,50 +3,76 @@
 /**
  * 10/08/26 CB Created
  * 03/12/CB CB tidied
+ * 07/12/26 CB save and delete the preferences of the logged in user
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Controller;
 
-use Joomla\CMS\Component\ComponentHelper;
-use Joomla\CMS\Factory;
-use Joomla\CMS\MVC\Controller\FormController;
-use Joomla\CMS\Filesystem\Folder;
-use Joomla\Database\DatabaseFactory;
-use Joomla\Database\DatabaseInterface;
-use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
-use Ramblers\Component\Ra_tools\Site\Helpers\ToolsTable;
+\defined('_JEXEC') or die;
 
-class NotifierController extends FormController {
+use Joomla\CMS\MVC\Controller\BaseController;
+use Joomla\CMS\Router\Route;
 
-    protected $criteria_sql;
-    protected $db;
-    protected $objApp;
-    protected $toolsHelper;
-    protected $prefix;
-    protected $query;
-    protected $scope;
+/**
+ * Walk notifier: both tasks are invoked by POST with a form token, and act only
+ * on the preferences of the logged in user
+ */
+class NotifierController extends BaseController {
 
-    public function __construct() {
-        parent::__construct();
-        $this->db = Factory::getContainer()->get('DatabaseDriver');
-        $this->toolsHelper = new ToolsHelper;
-        $this->objApp = Factory::getApplication();
-        $this->prefix = 'Reports: ';
-// Import CSS
-        $wa = Factory::getApplication()->getDocument()->getWebAssetManager();
-        $wa->registerAndUseStyle('ramblers', 'com_ra_tools/ramblers.css');
+    public function save() {
+        $this->checkToken();
+        if ($this->app->getIdentity()->guest) {
+            $this->setRedirect(Route::_('index.php?option=com_users&view=login', false), 'Please log in', 'warning');
+            return;
+        }
+
+        $model = $this->getModel('Notifier', 'Site');
+        $form = $model->getForm([], false);
+        $data = $this->input->post->get('jform', [], 'array');
+        $validData = $model->validate($form, $data);
+
+        if ($validData === false) {
+            foreach ($model->getErrors() as $error) {
+                $this->app->enqueueMessage($error instanceof \Exception ? $error->getMessage() : $error, 'warning');
+            }
+            $this->app->setUserState('com_ra_tools.notifier.data', $data);
+            $this->setRedirect($this->notifierUrl());
+            return;
+        }
+
+        if (!$model->save($validData)) {
+            $this->app->setUserState('com_ra_tools.notifier.data', $data);
+            $this->setRedirect($this->notifierUrl(), $model->getError(), 'error');
+            return;
+        }
+
+        $this->app->setUserState('com_ra_tools.notifier.data', null);
+        $this->setRedirect($this->notifierUrl(), 'Your walk notification preferences have been saved');
     }
-    public function save(){
-    echo __file__ . ' save called<br>';
-    $data = $this->input->post->get('jform', [], 'array');
 
-    $data['days'] = json_encode(
-    array_values($data['days'] ?? []),
-    JSON_THROW_ON_ERROR
-    );
-    $data['postcode'] = strtoupper(
-        preg_replace('/\s+/', ' ', trim($data['postcode']))
-    );
-    //            parent::save();
+    public function delete() {
+        $this->checkToken();
+        if ($this->app->getIdentity()->guest) {
+            $this->setRedirect(Route::_('index.php?option=com_users&view=login', false), 'Please log in', 'warning');
+            return;
+        }
+
+        $model = $this->getModel('Notifier', 'Site');
+        if ($model->delete()) {
+            $this->setRedirect($this->notifierUrl(), 'Your walk notification preferences have been deleted');
+        } else {
+            $this->setRedirect($this->notifierUrl(), $model->getError(), 'error');
+        }
     }
+
+    private function notifierUrl(): string {
+        $url = 'index.php?option=com_ra_tools&view=notifier';
+        $itemId = $this->input->getInt('Itemid', 0);
+        if ($itemId > 0) {
+            $url .= '&Itemid=' . $itemId;
+        }
+
+        return Route::_($url, false);
+    }
+
 }

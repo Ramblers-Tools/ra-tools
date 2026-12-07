@@ -14,6 +14,7 @@
  * 24/08/26 CB RA members: invoke dataload from com_ra_members
  * 02/11/26 CB tools / access permissions: add link to update access permissions
  * 09/11/26 CB escape output when displaying it
+ * 07/12/26 CB System Tools: link to Walk Notifiers
  */
 // No direct access
 \defined('_JEXEC') or die;
@@ -61,6 +62,7 @@ if ($toolsHelper->isSuperuser()) { // (SUPERUSER ONLY)
 }
 $sysToolsItems[] =  ['label' => 'Show your access permissions', 'url' => 'index.php?option=com_ra_tools&task=system.showAccess'];
 $sysToolsItems[] = ['label' => 'System Reports', 'url' => 'index.php?option=com_ra_tools&view=reports'];
+$sysToolsItems[] = ['label' => 'Walk Notifiers', 'url' => 'index.php?option=com_ra_tools&view=walknotifiers'];
 
 if ($canDo->get('core.admin')) {
     $versions = $toolsHelper->getVersions('com_ra_tools');
