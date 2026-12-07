@@ -17,6 +17,7 @@
  * 16/04/25 CB show link to organisation feed
  * 18/09/25 CB don't show location
  * 10/10/25 CB correct nation & cluster
+ * 28/11/26 CB nation id read with getInt
  */
 defined('_JEXEC') or die;
 
@@ -149,7 +150,7 @@ echo '</form>';
 
 //
 if ($this->nation != '') {
-    $nation_id = Factory::getApplication()->input->getCmd('nation', '0');
+    $nation_id = Factory::getApplication()->input->getInt('nation', 0);
     $sql = 'SELECT COUNT(*) FROM #__ra_areas WHERE nation_id=' . $nation_id;
     $count = $toolsHelper->getValue($sql);
     echo 'Number of Areas for ' . $this->nation . '=' . $count;

@@ -11,6 +11,7 @@
  * 02/08/24 CB show modified_by
  * 06/09/24 CB include created_by_alias
  * 07/09/24 CB save criteria for subsequent use when displaying a single article
+ * 28/11/26 CB filter by year: integer only, quoted dates
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Model;
@@ -138,11 +139,14 @@ class ArticlesModel extends ListModel {
         }
         $criteria .= ' a.state=1 AND a.catid = ' . $this->cat_id;
         // Filter by year
-        $filter_year = $this->state->get("filter.year");
-        if ($filter_year) {
-            $query->where('a.created >="' . $filter_year . '/01/01" AND a.created <="' . $filter_year . '/12/31"');
+        // filter[year] comes straight from the request, so only a 4-digit year is accepted
+        $filter_year = (int) $this->state->get("filter.year");
+        if ($filter_year >= 1000 && $filter_year <= 9999) {
+            $yearClause = 'a.created >= ' . $this->_db->quote($filter_year . '-01-01')
+                    . ' AND a.created < ' . $this->_db->quote(($filter_year + 1) . '-01-01');
+            $query->where($yearClause);
 
-            $criteria .= ' AND a.created >="' . $filter_year . '/01/01" AND a.created <="' . $filter_year . '/12/31"';
+            $criteria .= ' AND ' . $yearClause;
         }
 
         // Add the list ordering clause, default to title ASC

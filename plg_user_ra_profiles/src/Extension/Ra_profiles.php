@@ -70,12 +70,6 @@ class Ra_profiles extends CMSPlugin implements SubscriberInterface
 
     public function onUserAfterSave(...$arguments): void
     {
-        Log::add('RA Profiles diagnostic: namespaced onUserAfterSave invoked.', Log::INFO, 'ra_tools');
-        if (isset($this->app) && is_object($this->app)
-                && method_exists($this->app, 'enqueueMessage')) {
-            $this->app->enqueueMessage('RA Profiles diagnostic: user-save handler invoked.', 'notice');
-        }
-
         if (count($arguments) === 1 && is_object($arguments[0])
                 && method_exists($arguments[0], 'getUser')) {
             $event = $arguments[0];
@@ -107,13 +101,6 @@ class Ra_profiles extends CMSPlugin implements SubscriberInterface
 
         try {
             (new PersonHelper())->ensurePlaceholderProfile($userId, $name);
-            if (isset($this->app) && is_object($this->app)
-                    && method_exists($this->app, 'enqueueMessage')) {
-                $this->app->enqueueMessage(
-                        'RA profile placeholder created for Joomla user ' . $userId . '.',
-                        'message'
-                );
-            }
         } catch (\Throwable $exception) {
             Log::add(
                     'Unable to create RA profile placeholder for Joomla user ' . $userId

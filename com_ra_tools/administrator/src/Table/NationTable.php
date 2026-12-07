@@ -1,13 +1,10 @@
 <?php
 
 /**
- * @version    CVS: 3.0.0
- * @package    com_ra_tools
- * @author     Charlie Bigley <webmaster@bigley.me.uk>
- * @copyright  2024 Charlie Bigley
- * @license    GNU General Public License version 3 or later; see LICENSE.txt
  * 21/04/25 CB replace Ra_toolsHelper with ToolsHelper
  * 03/05/25 CB delete code for attachments
+ * 21/11/26 CB instantiating table class updated for Joomla 6
+ * 30/11/26 CB getDatabase() is not a Table method: use the container database
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Table;
@@ -24,6 +21,7 @@ use \Joomla\CMS\Versioning\VersionableTableInterface;
 use Joomla\CMS\Tag\TaggableTableInterface;
 use Joomla\CMS\Tag\TaggableTableTrait;
 use \Joomla\Database\DatabaseDriver;
+use Joomla\Database\DatabaseInterface;
 use \Joomla\CMS\Filter\OutputFilter;
 use \Joomla\CMS\Filesystem\File;
 use \Joomla\Registry\Registry;
@@ -216,7 +214,7 @@ class NationTable extends Table implements VersionableTableInterface, TaggableTa
      */
     protected function _getAssetParentId($table = null, $id = null) {
         // We will retrieve the parent-asset from the Asset-table
-        $assetParent = Table::getInstance('Asset');
+        $assetParent = new \Joomla\CMS\Table\Asset(Factory::getContainer()->get(DatabaseInterface::class));
 
         // Default: if no asset-parent can be found we take the global asset
         $assetParentId = $assetParent->getRootId();

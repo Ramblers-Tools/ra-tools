@@ -9,6 +9,9 @@ $escape = static fn($value): string => htmlspecialchars((string) $value, ENT_QUO
 $itemId = (int) Joomla\CMS\Factory::getApplication()->input->getInt('Itemid', 0);
 $folderQuery = '&folder=' . rawurlencode($this->folder);
 $intro = (string) $this->params->get('page_intro', '');
+
+// ramblers.css provides the ra-icon-btn style used by ToolsHelper::buildTaskIcon
+$this->document->getWebAssetManager()->registerAndUseStyle('ramblers', 'com_ra_tools/ramblers.css');
 ?>
 
 <div class="com-ra-tools-gpxs">
@@ -35,6 +38,9 @@ $intro = (string) $this->params->get('page_intro', '');
                         <?php if ($this->canManage) : ?>
                             <th scope="col">Edit</th>
                         <?php endif; ?>
+                        <?php if ($this->canDelete) : ?>
+                            <th scope="col">Delete</th>
+                        <?php endif; ?>
                         <th scope="col">Location</th>
                         <th scope="col">Route</th>
                     </tr>
@@ -58,6 +64,11 @@ $intro = (string) $this->params->get('page_intro', '');
                             echo '<td>' .  $escape($item['distance']) . '</td>';
                             if ($this->canManage) {
                                 echo '<td><a href="' . Route::_('index.php?option=com_ra_tools&view=gpx&file=' . rawurlencode($item['filename']) . $folderQuery . '&Itemid=' . $itemId, false) . '">Edit</a></td>';
+                            }
+                            if ($this->canDelete) {
+                                echo '<td>' . $this->toolsHelper->buildTaskIcon('com_ra_tools', 'gpxs.delete',
+                                        ['file' => $item['filename'], 'folder' => $this->folder, 'Itemid' => $itemId],
+                                        'fas fa-trash', 'Delete ' . $item['filename'], 'ra-red', 'Delete this GPX file?') . '</td>';
                             }
                             // 
                             echo '<td>' . $this->toolsHelper->showLocation(
@@ -88,16 +99,17 @@ $intro = (string) $this->params->get('page_intro', '');
     echo $this->toolsHelper->buildButton($target, 'Show on a map');
     ?>
     <?php if ($this->canManage) : ?>
+ 
         <section class="com-ra-tools-gpxs__upload">
-            <h2>Upload a GPX file</h2>
+            <h2>Upload GPX files</h2>
             <form id="form-gpx-upload"
                   action="<?php echo Route::_('index.php?option=com_ra_tools&task=gpxs.upload&Itemid=' . $itemId, false); ?>"
                   method="post" enctype="multipart/form-data" class="form-validate form-horizontal">
                 <div class="mb-3">
-                    <label class="form-label" for="gpx_file">GPX file</label>
-                    <input class="form-control" type="file" id="gpx_file" name="gpx_file"
+                    <label class="form-label" for="gpx_file">GPX files</label>
+                    <input class="form-control" type="file" id="gpx_file" name="gpx_file[]" multiple
                            accept=".gpx,application/gpx+xml,application/xml,text/xml" required>
-                    <div class="form-text">Select a valid GPX XML file (maximum 20 MB). Existing files will not be overwritten.</div>
+                    <div class="form-text">Select one or more valid GPX XML files (maximum 20 MB each). Existing files will not be overwritten.</div>
                 </div>
                 <div class="control-group">
                     <div class="controls">

@@ -14,6 +14,7 @@
  * 24/08/26 CB RA members: invoke dataload from com_ra_members
  * 02/11/26 CB tools / access permissions: add link to update access permissions
  * 09/11/26 CB escape output when displaying it
+ * 05/12/26 CB show Member_roles
  */
 // No direct access
 \defined('_JEXEC') or die;
@@ -111,6 +112,7 @@ if (ComponentHelper::isEnabled('com_ra_members', true)) {
         ['label' => 'Members', 'url' => 'index.php?option=com_ra_members&view=members'],
         ['label' => 'Areas and Groups', 'url' => 'index.php?option=com_ra_members&view=organisations'],
         ['label' => 'Roles', 'url' => 'index.php?option=com_ra_members&view=roles'],
+        ['label' => 'Member Roles', 'url' => 'index.php?option=com_ra_members&view=member_roles'],
     ];
 
     if ($membersCanDo->get('core.create')) {
@@ -212,7 +214,7 @@ if (ComponentHelper::isEnabled('com_ra_treasurer', true)) {
     }
 
     $blocks[] = [
-        'title' => 'RA Treasurers',
+        'title' => 'RA Treasurer',
         'items' => $setupItems
     ];
 }

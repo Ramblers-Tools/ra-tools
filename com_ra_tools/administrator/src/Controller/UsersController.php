@@ -6,6 +6,8 @@
  * @author     Charlie Bigley <charlie@bigley.me.uk>
  * @copyright  2025 Charlie Bigley
  * @license    GNU General Public License version 2 or later; see LICENSE.txt
+ * 28/11/26 CB toggleAccess: token, core.admin, RA groups only, bound parameters
+ * 29/11/26 CB remove toggleAccess (replaced by view access_permissions)
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Controller;
@@ -76,39 +78,6 @@ class UsersController extends AdminController {
      */
     public function getModel($name = 'User', $prefix = 'Administrator', $config = array()) {
         return parent::getModel($name, $prefix, array('ignore_request' => true));
-    }
-
-    public function toggleAccess() {
-        $app = Factory::getApplication();
-        $toolsHelper = new ToolsHelper;
-        $user_id = $app->input->getCmd('user', '1');
-        $group_id = $app->input->getCmd('group', '1');
-        $mode = $app->input->getCmd('mode', '1');
-        if ($mode == 'X') {
-            // not currently present
-            $sql1 = 'INSERT INTO #__user_usergroup_map (user_id,group_id) VALUES (';
-            $sql2 = $user_id . ',' . $group_id . ')';
-        } else {
-            $sql1 = 'DELETE FROM #__user_usergroup_map WHERE ';
-            $sql2 = 'user_id=' . $user_id . ' AND group_id=' . $group_id;
-        }
-        echo $sql1 . $sql2 . '<br>';
-
-        $toolsHelper->executeCommand($sql1 . $sql2);
-
-        $sql = 'SELECT user_id FROM #__user_usergroup_map WHERE user_id=' . $user_id . ' AND ';
-        $sql .= 'group_id=' . $group_id;
-        echo $sql . '<br>';
-
-//        $group_id = $toolsHelper->getValue($sql);
-//        if (is_null($group_id)) {
-//            $sql1 = 'INSERT INTO #__user_usergroup_map (user_id,group_id) VALUES (';
-//            $sql2 = $user_id . ',' . $group_id . ')';
-//        } else {
-//            $sql1 = 'DELETE FROM #__user_usergroup_map WHERE ';
-//            $sql2 = 'user_id=' . $user_id . ' AND group_id=' . $group_id;
-//        }
-        $this->setRedirect('index.php?option=com_ra_tools&view=users');
     }
 
 }

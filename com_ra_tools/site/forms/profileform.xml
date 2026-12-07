@@ -49,7 +49,6 @@
       <option value="2">JARCHIVED</option>
       <option value="-2">JTRASHED</option>
     </field>
-    <field name="groups_to_follow" filter="safehtml" type="text" label="COM_RA_MAILMAN_FORM_LBL_PROFILE_GROUPS_TO_FOLLOW" description="COM_RA_MAILMAN_FORM_DESC_PROFILE_GROUPS_TO_FOLLOW" hint="COM_RA_MAILMAN_FORM_LBL_PROFILE_GROUPS_TO_FOLLOW"/>
     <field name="notify_email" type="checkbox" checked="" label="COM_RA_MAILMAN_FORM_LBL_PROFILE_NOTIFY_EMAIL" description="COM_RA_MAILMAN_FORM_DESC_PROFILE_NOTIFY_EMAIL" hint="COM_RA_MAILMAN_FORM_LBL_PROFILE_NOTIFY_EMAIL"/>
 
     <field name="version_note" type="text" label="JGLOBAL_FIELD_VERSION_NOTE_LABEL" description="JGLOBAL_FIELD_VERSION_NOTE_DESC" class="inputbox" size="45" labelclass="control-label"/>
