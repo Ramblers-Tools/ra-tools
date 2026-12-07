@@ -172,7 +172,7 @@ INSERT INTO `#__ra_nations` ( `code`, `name`) VALUES
 --
 DROP TABLE IF EXISTS `#__ra_organisations`; 
 
-CREATE TABLE `#__ra_organisations` (
+CREATE TABLE IF NOT EXISTS `#__ra_organisations` (
   `id` int UNSIGNED NOT NULL,
   `record_type` varchar(1) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL,
   `code` varchar(4) NOT NULL,

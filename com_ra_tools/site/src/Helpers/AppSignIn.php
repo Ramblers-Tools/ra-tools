@@ -12,6 +12,8 @@
  * 14/11/26 RH Created
  * 18/11/26 RH Token scopes: new tokens get SCOPES ("bookings footpaths"); tokens from before 4.4.0
  *             have "bookings" only, so the app has to sign in again to see footpath records.
+ * 20/11/26 RH 4.5.0 "walkroutes.write": the app may send a route the member recorded on a group walk
+ *             (RA Tweaks walk routes). Tokens from before 4.5.0 lack it, so the app signs in again.
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -38,10 +40,12 @@ class AppSignIn {
     const TRIES_PER_MINUTE = 10;
 
     /**
-     * What a new token may read, space separated. The Allow page says the same in words, so change
+     * What a new token may do, space separated. The Allow page says the same in words, so change
      * both together. "footpaths" also needs the member to be a footpath inspector (com_ra_footpaths).
+     * "walkroutes.write" lets the app send a recorded walk route; the site that takes it (RA Tweaks)
+     * decides who may record. Only this scope writes anything.
      */
-    const SCOPES = 'bookings footpaths';
+    const SCOPES = 'bookings footpaths walkroutes.write';
 
     /** Whether a token's scopes (space separated) include the one an endpoint needs. */
     public static function hasScope(string $scopes, string $need): bool {
