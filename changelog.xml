@@ -3,6 +3,17 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.5.2</version>
+        <date>2026-12-09</date>
+        <note>
+            <item><![CDATA[Dashboard: link to the list of RA Events profiles, for Super Users and members of the com_ra_members usergroup, when RA Mailman is not active]]></item>
+            <item><![CDATA[Emails are sent through RA Delivery only if it is installed, enabled and configured; otherwise Joomla's own mailer is used]]></item>
+            <item><![CDATA[Other Ramblers extensions can create their usergroup when they are installed]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.5.1</version>
         <date>2026-12-09</date>
         <note>

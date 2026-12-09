@@ -34,6 +34,7 @@
  * 28/11/26CB  resequence function in alpha order, add iconTaskButton, include RA Treasurer in showAccess
  * 06/12/26 CB iconTaskButton renamed buildTaskIcon, takes component, validates parameters, adds aria-label
  * 07/12/26 CB sendEmail uses RA Delivery only if it is enabled and configured, otherwise the Joomla mailer
+ * 09/12/26 CB checkUsergroup rewritten: public, returns the group id, finds Public by parent_id, optionally adds to Special
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -582,28 +583,75 @@ class ToolsHelper {
         return isset($item->created_by) && (int) $item->created_by === (int) $user->id && $user->authorise('core.edit.own', $component);
     }
 
-    private function checkUsergroup(string $component): bool {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $sql = 'SELECT id FROM #__usergroups WHERE title = ' . $db->q($component);
-        $groupId = $this->toolsHelper->getValue($sql);
+    /**
+     * Make sure a usergroup exists, creating it under Public if necessary,
+     * and optionally make it part of the Special access level.
+     * Intended for installer scripts, e.g. checkUsergroup('com_ra_events', true)
+     *
+     * @param string $title         Title of the usergroup, e.g. com_ra_members
+     * @param bool   $addToSpecial  Also add the group to access level Special
+     *
+     * @return int  id of the usergroup, or 0 if it could not be found or created
+     */
+    public function checkUsergroup(string $title, bool $addToSpecial = false): int {
+        $app = Factory::getApplication();
+        try {
+            $db = Factory::getContainer()->get(DatabaseInterface::class);
+            $query = $db->getQuery(true)
+                    ->select($db->quoteName('id'))
+                    ->from($db->quoteName('#__usergroups'))
+                    ->where($db->quoteName('title') . ' = ' . $db->quote($title));
+            $groupId = (int) $db->setQuery($query)->loadResult();
 
-        if ($groupId > 0) {
-            $this->message('Usergroup ' . $component . ' exists (id=' . $groupId . ').');
-            return true;
+            if ($groupId > 0) {
+                $app->enqueueMessage('Usergroup ' . $title . ' already present (id=' . $groupId . ')', 'message');
+            } else {
+                // Public is the root usergroup; its id is not necessarily 1
+                $query = $db->getQuery(true)
+                        ->select($db->quoteName('id'))
+                        ->from($db->quoteName('#__usergroups'))
+                        ->where($db->quoteName('parent_id') . ' = 0');
+                $publicId = (int) $db->setQuery($query, 0, 1)->loadResult();
+                if ($publicId < 1) {
+                    $app->enqueueMessage('Unable to find usergroup Public, so usergroup ' . $title . ' has not been created', 'warning');
+                    return 0;
+                }
+                $table = new \Joomla\CMS\Table\Usergroup($db);
+                if (!$table->save(['title' => $title, 'parent_id' => $publicId])) {
+                    $app->enqueueMessage('Unable to create usergroup ' . $title . ': ' . $table->getError(), 'warning');
+                    return 0;
+                }
+                $groupId = (int) $table->id;
+                $app->enqueueMessage('Created usergroup ' . $title . ' (id=' . $groupId . ')', 'message');
+            }
+
+            if ($addToSpecial) {
+                $query = $db->getQuery(true)
+                        ->select($db->quoteName(['id', 'rules']))
+                        ->from($db->quoteName('#__viewlevels'))
+                        ->where($db->quoteName('title') . ' = ' . $db->quote('Special'));
+                $level = $db->setQuery($query, 0, 1)->loadObject();
+                if (!$level) {
+                    $app->enqueueMessage('Access level Special not found, so usergroup ' . $title . ' has not been added to it', 'warning');
+                } else {
+                    $rules = json_decode((string) $level->rules, true);
+                    $rules = is_array($rules) ? array_map('intval', $rules) : [];
+                    if (!in_array($groupId, $rules, true)) {
+                        $rules[] = $groupId;
+                        $query = $db->getQuery(true)
+                                ->update($db->quoteName('#__viewlevels'))
+                                ->set($db->quoteName('rules') . ' = ' . $db->quote(json_encode(array_values($rules))))
+                                ->where($db->quoteName('id') . ' = ' . (int) $level->id);
+                        $db->setQuery($query)->execute();
+                        $app->enqueueMessage('Usergroup ' . $title . ' added to access level Special', 'message');
+                    }
+                }
+            }
+            return $groupId;
+        } catch (\Throwable $exception) {
+            $app->enqueueMessage('Unable to set up usergroup ' . $title . ': ' . $exception->getMessage(), 'warning');
+            return 0;
         }
-
-        $table = new \Joomla\CMS\Table\Usergroup($this->db);
-
-        if (!$table || !$table->save([
-                    'title' => $component,
-                    'parent_id' => 1,
-                ])) {
-            $error = $table ? (string) $table->getError() : 'Unable to initialise Usergroup table';
-            return $this->fail('Failed to create usergroup ' . $component . ': ' . $error);
-        }
-
-        $this->message('Created usergroup ' . $component . ' (id=' . (int) $table->id . ').');
-        return true;
     }
 
     private function collapseDuplicatedAbsoluteUrls($html) {
