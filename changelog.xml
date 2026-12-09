@@ -3,6 +3,15 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.5.1</version>
+        <date>2026-12-09</date>
+        <note>
+            <item><![CDATA[The Ramblers Tools app shows a booking as paid when RA Treasurer has recorded a payment for it (previously every booking on an event needing payment showed as unpaid)]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.5.0</version>
         <date>2026-12-07</date>
         <note>
