@@ -33,6 +33,7 @@
  *             getNearestOrganisations, getVersions, lookupArea, lookupGroup, lookupUser
  * 28/11/26CB  resequence function in alpha order, add iconTaskButton, include RA Treasurer in showAccess
  * 06/12/26 CB iconTaskButton renamed buildTaskIcon, takes component, validates parameters, adds aria-label
+ * 07/12/26 CB sendEmail uses RA Delivery only if it is enabled and configured, otherwise the Joomla mailer
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -1294,6 +1295,21 @@ class ToolsHelper {
         return $link;
     }
 
+    /**
+     * True if email can be sent through RA Delivery: the component is installed and enabled,
+     * its classes can be loaded, and an SMTP2GO API site has been configured
+     */
+    private function isDeliveryAvailable(): bool {
+        if (!ComponentHelper::isEnabled('com_ra_delivery')) {
+            return false;
+        }
+        if ((int) ComponentHelper::getParams('com_ra_delivery')->get('smtp2go_api_site_id', 0) <= 0) {
+            return false;
+        }
+
+        return class_exists(SmtpHelper::class);
+    }
+
     function isFollower($walk_id, $user_id) {
 // See if the given User is following thie given Walk
         $sql = "Select id from #__ra_walks_follow where walk_id=";
@@ -1669,7 +1685,9 @@ class ToolsHelper {
             $body .= '</body></html>';
         }
 
-        if (ComponentHelper::isEnabled('com_ra_delivery', true)) {
+        // Use RA Delivery only if it is installed, enabled and configured with an SMTP2GO API site;
+        // otherwise send the message through Joomla's own mailer
+        if ($this->isDeliveryAvailable()) {
             $smtpHelper = new SmtpHelper;
             $result = $smtpHelper->sendEmail($to, $reply_to, $subject, $body, $attachments, $bcc);
             $this->messages = $smtpHelper->getMessages();
