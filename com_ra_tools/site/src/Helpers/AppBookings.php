@@ -23,6 +23,8 @@
  *
  * 14/11/26 RH Created
  * 15/11/26 RH Send the event's booking information with each live booking, but not to the waiting list
+ * 09/12/26 RH is_paid comes from amount_paid (recorded by RA Treasurer) - ra_events no longer sets
+ *             #__ra_bookings.is_paid. Left out when the column isn't there
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -50,9 +52,12 @@ class AppBookings {
         if (!in_array($prefix . 'ra_bookings', $tables, true) || !in_array($prefix . 'ra_events', $tables, true)) {
             return [];
         }
+        // amount_paid is added by RA Treasurer (and ra_events from 2.20.5); older sites may not have it
+        $hasAmountPaid = array_key_exists('amount_paid', $this->db->getTableColumns('#__ra_bookings'));
         $query = $this->db->getQuery(true)
                 ->select([
-                    'b.id', 'b.event_id', 'b.num_places', 'b.partner', 'b.state', 'b.is_paid', 'b.created',
+                    'b.id', 'b.event_id', 'b.num_places', 'b.partner', 'b.state', 'b.created',
+                    $hasAmountPaid ? 'b.amount_paid' : 'NULL AS amount_paid',
                     'e.title', 'e.event_date', 'e.event_date_end', 'e.event_time', 'e.location',
                     'e.requires_payment', 'e.booking_info', 'e.state AS event_state',
                 ])
@@ -135,7 +140,7 @@ class AppBookings {
             'guests' => $names,
             'status' => $status,
             'requires_payment' => $requiresPayment,
-            'is_paid' => $requiresPayment ? (int) ($row['is_paid'] ?? 0) === 1 : null,
+            'is_paid' => $requiresPayment ? (float) ($row['amount_paid'] ?? 0) > 0 : null,
             'booking_info' => in_array($status, ['cancelled', 'waiting_list'], true) ? null : self::plainText($row['booking_info'] ?? null),
             'url' => rtrim($siteRoot, '/') . '/index.php?option=com_ra_events&view=event&id=' . rawurlencode((string) $row['event_id']),
         ];
