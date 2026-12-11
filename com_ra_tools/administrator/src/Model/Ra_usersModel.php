@@ -1,6 +1,9 @@
 <?php
 /*
 * 25/10/26 CB created
+* 11/12/26 CB group code * (signed) selects from all groups; blocked users excluded
+* 11/12/26 CB search and page remembered in the user state for each picker (field id),
+*             back to page 1 when the search changes
 */
 namespace Ramblers\Component\Ra_tools\Administrator\Model;
 
@@ -16,13 +19,20 @@ class Ra_usersModel extends ListModel
 
     protected function populateState($ordering = null, $direction = null)
     {
-        parent::populateState('p.preferred_name', 'ASC');
-
         $input = Factory::getApplication()->input;
         $groupCode = strtoupper(trim($input->getString('group_code', '')));
         $fieldId = $input->getString('field', '');
         $signature = $input->getString('signature', '');
-        $search = trim($input->getString('filter_search', ''));
+
+        // As other Joomla lists: the search and page are kept in the user state, so the
+        // picker opens with the last search. Each picker (field id) has its own.
+        if (preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/', $fieldId) === 1) {
+            $this->context .= '.' . $fieldId;
+        }
+        // Read before the list state: a changed search resets limitstart to page 1
+        $search = trim((string) $this->getUserStateFromRequest($this->context . '.filter.search', 'filter_search', '', 'string'));
+
+        parent::populateState('p.preferred_name', 'ASC');
 
         $this->setState('filter.group_code', $groupCode);
         $this->setState('filter.field', $fieldId);
@@ -30,16 +40,25 @@ class Ra_usersModel extends ListModel
         $this->setState('filter.search', $search);
 
         $secret = (string) Factory::getConfig()->get('secret', '');
+        $allGroups = $groupCode === '*';
         if ($secret === ''
-                || preg_match('/^[A-Z0-9]{2,4}$/', $groupCode) !== 1
+                || (!$allGroups && preg_match('/^[A-Z0-9]{2,4}$/', $groupCode) !== 1)
                 || preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/', $fieldId) !== 1
                 || preg_match('/^[a-f0-9]{64}$/i', $signature) !== 1) {
             return;
         }
 
         $userId = (int) Factory::getApplication()->getIdentity()->id;
+        if ($userId === 0) {
+            return;
+        }
         $expected = hash_hmac('sha256', $groupCode . '|' . $fieldId . '|' . $userId, $secret);
         if (!hash_equals($expected, $signature)) {
+            return;
+        }
+
+        if ($allGroups) {
+            $this->validGroupSelection = true;
             return;
         }
 
@@ -74,15 +93,18 @@ class Ra_usersModel extends ListModel
                 $db->quoteName('#__ra_profiles', 'p')
                 . ' ON p.id = u.id'
             )
+            ->where($db->quoteName('u.block') . ' = 0')
             ->order($db->quoteName('p.preferred_name') . ' ASC');
 
         if (!$this->validGroupSelection) {
             return $query->where('1 = 0');
         }
 
-        $query->where(
-                $db->quoteName('p.home_group') . ' = ' . $db->quote($this->getState('filter.group_code'))
-        );
+        if ($this->getState('filter.group_code') !== '*') {
+            $query->where(
+                    $db->quoteName('p.home_group') . ' = ' . $db->quote($this->getState('filter.group_code'))
+            );
+        }
 
         $search = trim(
             (string) $this->getState('filter.search', '')
