@@ -11,6 +11,10 @@ $modalId = $input->getString('modal_id', '');
 $groupCode = $input->getString('group_code', '');
 $signature = $input->getString('signature', '');
 $search = (string) $this->state->get('filter.search', '');
+$allGroups = $groupCode === '*';
+// The site copy of this layout sets $showMembershipNo = false before including it
+$showMembershipNo = $showMembershipNo ?? true;
+$columns = $showMembershipNo ? 4 : 3;
 $action = Route::_('index.php?option=com_ra_tools&view=ra_users&layout=modal&tmpl=component', false);
 ?>
 
@@ -34,7 +38,7 @@ $action = Route::_('index.php?option=com_ra_tools&view=ra_users&layout=modal&tmp
                        value="<?php echo $this->escape($search); ?>" placeholder="Name, preferred name, or email">
                 <button type="submit" class="btn btn-primary">Search</button>
             </div>
-            <div class="form-text">Group: <?php echo $this->escape($groupCode); ?></div>
+            <div class="form-text"><?php echo $allGroups ? 'All groups' : 'Group: ' . $this->escape($groupCode); ?></div>
         </div>
 
         <table class="table table-striped mb-0">
@@ -43,7 +47,9 @@ $action = Route::_('index.php?option=com_ra_tools&view=ra_users&layout=modal&tmp
                     <th scope="col">Preferred name</th>
                     <th scope="col">Name</th>
                     <th scope="col">Home group</th>
-                    <th scope="col">Membership No</th>
+                    <?php if ($showMembershipNo) : ?>
+                        <th scope="col">Membership No</th>
+                    <?php endif; ?>
                 </tr>
             </thead>
             <tbody>
@@ -61,11 +67,13 @@ $action = Route::_('index.php?option=com_ra_tools&view=ra_users&layout=modal&tmp
                         </td>
                         <td><?php echo $this->escape($user->name); ?></td>
                         <td><?php echo $this->escape($user->home_group); ?></td>
-                        <td><?php echo $this->escape($user->membershipNo); ?></td>
+                        <?php if ($showMembershipNo) : ?>
+                            <td><?php echo $this->escape($user->membershipNo); ?></td>
+                        <?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
                 <?php if (!$this->items) : ?>
-                    <tr><td colspan="4" class="text-muted">No users found in this group.</td></tr>
+                    <tr><td colspan="<?php echo $columns; ?>" class="text-muted"><?php echo $allGroups ? 'No users found.' : 'No users found in this group.'; ?></td></tr>
                 <?php endif; ?>
             </tbody>
         </table>

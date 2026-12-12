@@ -66,13 +66,13 @@ Fix these first:
 |---|---|---|---|
 | 1 | ra-tools, ra-members | **ra-tools fixed 28/11/26; removed from ra-tools and ra-members 29/11/26 (replaced by view access_permissions).** `users.toggleAccess`: a GET link with no token or permission check, and unquoted SQL, inserts or deletes rows in `#__user_usergroup_map`. A crafted link clicked by an admin can make any user a Super User (group 8) | Critical |
 | 2 | ra-develop | Site view `schema&layout=show` runs `SELECT * FROM <table from URL>` for a visitor who is not logged in. It can dump `#__users` (password hashes). The site `schemata` view lists every table name | Critical |
-| 3 | ra-mailman, ra-events | Email-link tokens (`Mailhelper::encode`, `BookingHelper::encode`) are reversible obfuscation, not encryption. Anyone can forge one to unsubscribe, cancel or renew any subscription, or make bookings as another user. Replace with `TokenHelper` (ra-tools) | Critical |
+| 3 | ra-mailman, ra-events | **Fixed 09/12/26 on branch new-tokens in both projects (ra-mailman pushed, not yet merged into beta; ra-events committed, not pushed).** Email-link tokens (`Mailhelper::encode`, `BookingHelper::encode`) are reversible obfuscation, not encryption. Anyone can forge one to unsubscribe, cancel or renew any subscription, or make bookings as another user. Replace with `TokenHelper` (ra-tools) | Critical |
 | 4 | ra-tools | **Fixed 28/11/26 (tasks removed).** Site `clusters.update`, `clusters.init`, `clusters.checkSchema`: no login, permission or token check. A visitor who is not logged in can update clusters, areas and nations, or run CREATE/ALTER TABLE | Critical |
 | 5 | ra-events | Site `event.registerEmails` / `event.cancelSending`: no login check. A visitor who is not logged in can queue or cancel any mailshot | Critical |
 | 6 | ra-events, ra-walks, ra-develop | Public list views put the sort direction (`filter_order_Dir`) or `filter[area_code]` into SQL unvalidated | High |
 | 7 | ra-walks | `reports_matrix` drill-down: `convert_from_ASCII()` turns `getCmd` digits back into any characters, including quote marks, which are then concatenated into SQL on a public page | High |
 | 8 | ra-walks | Hard-coded external database credentials in `WalksController.php:107-111`, printed to the browser by `MergeHelper.php:120` (`var_dump`). Change the password and move it to component configuration | High |
-| 9 | ra-mailman | `buildButton` tasks with no token that delete users and subscriptions (`system.purgeUser`, `purgeAllUsers`, `mail_lst.purge`, `reports.duffProfiles&mode=P`) or queue mailshots (`mailshot.send`) | High |
+| 9 | ra-mailman | **Fixed 09/12/26 on branch remediation (not yet committed), except `mailshot.schedule` and `system.checkRenewalsForList`; see the ra-mailman section.** `buildButton` tasks with no token that delete users and subscriptions (`system.purgeUser`, `purgeAllUsers`, `mail_lst.purge`, `reports.duffProfiles&mode=P`) or queue mailshots (`mailshot.send`) | High |
 | 10 | ra-tools | `ToolsHelper::createAuditRecord()` escapes only the first `'` in a value; reached from the ra-members membership import | Medium |
 
 ## Shared code in ra-tools used by every project
@@ -216,47 +216,58 @@ Commented out: getDbo at administrator/src/Controller/DataloadController.php:64,
 
 ## ra-mailman
 
-The admin component has no Dispatcher of its own, so only `core.manage` is checked by default. None of the handlers below checks a CSRF token.
+The admin component has no Dispatcher of its own, so only `core.manage` is checked by default. At the audit, none of the handlers below checked a CSRF token; see the Status column for what has since been fixed.
 
 ### 1. Database-updating tasks invoked by buildButton
 
 Paths below are under `ra-mailman/com_ra_mailman/`.
 
-| Task | Button (file:line) | Handler (file:line) | What it writes | Token | Permission |
+Status as at 09/12/26, on ra-mailman branch `remediation` (not yet committed). Fixed tasks use `buildTaskButton` (POST with token), or submit the page's `adminForm`; each handler calls `checkToken()`. Line numbers in this table are those of the original audit.
+
+| Task | Button (file:line) | Handler (file:line) | What it writes | Status | Permission now |
 |---|---|---|---|---|---|
-| `system.purgeUser` | administrator/src/Controller/ReportsController.php:101 (URL :90) | administrator/src/Controller/SystemController.php:441 → `purgeUserRecord` :461 | Deletes a blocked Joomla user | No | `isSuperuser()` |
-| `system.purgeAllUsers` | ReportsController.php:111 (URL :110) | SystemController.php:418 | Deletes every blocked user | No | `isSuperuser()` |
-| `reports.duffProfiles&mode=P` | ReportsController.php:567 (URL :566) | ReportsController.php:528 → ra-tools `UserHelper::purgeProfiles` :359 | DELETE from group map, profiles, recipients and more | No | Superuser check inside the helper only |
-| `mailshot.cancelSending` (admin) | ReportsController.php:813 (URL :810-812) | administrator/src/Controller/MailshotController.php:78 | UPDATE `#__ra_mail_lists`, `#__ra_mail_shots` | No | core.manage only |
-| `mailshot.send` (admin) | ReportsController.php:817 (URL :815-816) | MailshotController.php:436 → `Mailhelper::send` :1130 | Queues the mailshot to every subscriber | No | Login only |
-| `mail_lst.purge` | administrator/src/Controller/Mail_lstController.php:162 (URL :161) | Mail_lstController.php:233 | Deletes the list and all its subscriptions, recipients, mailshots and reports | No | `core.delete` |
-| `mail_lst.subscribe` / `unsubscribe` (admin) | administrator/tmpl/user_select/default.php:174; administrator/tmpl/list_select/default.php:137 | Mail_lstController.php:782 / :798 → `Mailhelper::updateSubscription` :1936 | INSERT/UPDATE subscriptions; `record_type` from the URL can grant Author | No | core.manage only |
-| `dataload.continue` | administrator/tmpl/process/default.php:71, :109 | administrator/src/Controller/DataloadController.php:64 | Starts processing a pending upload: creates users and subscriptions, blocks or purges lapsed members | No | core.manage only |
-| `mail_lst.subscribe` (site) | site/src/View/Mail_lsts/HtmlView.php:132; site/tmpl/list_select/default.php:120, :138 | site/src/Controller/Mail_lstController.php:418 | INSERT/UPDATE subscription for any `user_id` in the URL; ignores closed lists | No | Login only |
-| `mail_lst.unsubscribe` (site) | site/src/View/Mail_lsts/HtmlView.php:117; site/tmpl/list_select/default.php:138 | site/src/Controller/Mail_lstController.php:490 → `Mailhelper::unsubscribe` :1883 | Unsubscribes **any** `user_id`, including Authors. The closed-list check at Mailhelper.php:1900 (`!$item->record_type == 'O'`) can never be true | No | Login only |
-| `mail_lst.renew` (site) | site/tmpl/profile/subscriptions.php:76 | site/src/Controller/Mail_lstController.php:236 | Intended to update the subscription; currently writes nothing (undefined `$row`, :256-257) | No | None |
-| `mailshot.send` (site) | site/src/View/Mail_lsts/HtmlView.php:266 | site/src/Controller/MailshotController.php:44 | Queues any `mailshot_id` (then a fatal error at :57) | No | Login only, no author check |
-| `mailshot.cancelSending` (site) | site/src/View/Mail_lsts/HtmlView.php:290 | site/src/Controller/MailshotController.php:79 | UPDATE lists and mailshots | No | `isAuthor` |
-| `system.checkRenewalsForList` (via `buildLink`) | ReportsController.php:1165 | SystemController.php:122 | `UPDATE #__ra_mail_subscriptions SET expiry_date=created WHERE state=1 and list_id=2` (:124-125) | No | core.manage only |
+| `system.purgeUser` | administrator/src/Controller/ReportsController.php:101 (URL :90) | administrator/src/Controller/SystemController.php:441 → `purgeUserRecord` :461 | Deletes a blocked Joomla user | **Fixed 28/11/26** | `isSuperuser()` |
+| `system.purgeAllUsers` | ReportsController.php:111 (URL :110) | SystemController.php:418 | Deletes every blocked user | **Fixed 28/11/26** | `isSuperuser()` |
+| `reports.duffProfiles&mode=P` | ReportsController.php:567 (URL :566) | ReportsController.php:528 → ra-tools `UserHelper::purgeProfiles` :359 | DELETE from group map, profiles, recipients and more | **Fixed 09/12/26** | `isSuperuser()` in the handler |
+| `mailshot.cancelSending` (admin) | ReportsController.php:813 (URL :810-812); also the Mailing lists Actions dropdown | administrator/src/Controller/MailshotController.php:78 | UPDATE `#__ra_mail_lists`, `#__ra_mail_shots` | **Fixed 09/12/26** | `core.edit` or Author of the list |
+| `mailshot.send` (admin) | ReportsController.php:817 (URL :815-816); also the Actions dropdown | MailshotController.php:436 → `Mailhelper::send` :1130 | Queues the mailshot to every subscriber | **Fixed 09/12/26** | `core.edit` or Author of the list. `force` is now read from the request |
+| `mailshot.discard` (admin) | Actions dropdown (administrator/tmpl/mail_lsts/default.php:200) | MailshotController.php:112 | Deletes the mailshot | **Fixed 09/12/26** | `core.edit` or Author (unchanged) |
+| `mail_lst.purge` | administrator/src/Controller/Mail_lstController.php:162 (URL :161) | Mail_lstController.php:233 | Deletes the list and all its subscriptions, recipients, mailshots and reports | **Fixed 09/12/26** | `core.delete` |
+| `mail_lst.subscribe` / `unsubscribe` (admin) | administrator/tmpl/user_select/default.php:174; administrator/tmpl/list_select/default.php:137 | Mail_lstController.php:782 / :798 → `Mailhelper::updateSubscription` :1936 | INSERT/UPDATE subscriptions; `record_type` from the URL can grant Author | **Fixed 09/12/26** | `core.edit` |
+| `dataload.continue` | administrator/tmpl/process/default.php:71, :109 | administrator/src/Controller/DataloadController.php:64 | Starts processing a pending upload: creates users and subscriptions, blocks or purges lapsed members | **Fixed 09/12/26** | `core.create` |
+| `mail_lst.subscribe` (site) | site/src/View/Mail_lsts/HtmlView.php:132; site/tmpl/list_select/default.php:120, :138 | site/src/Controller/Mail_lstController.php:418 | INSERT/UPDATE subscription | **Fixed 09/12/26** | Yourself; another user needs `core.edit` or `core.create`. Closed lists are still not checked |
+| `mail_lst.unsubscribe` (site) | site/src/View/Mail_lsts/HtmlView.php:117; site/tmpl/list_select/default.php:138 | site/src/Controller/Mail_lstController.php:490 → `Mailhelper::unsubscribe` :1883 | Unsubscribe | **Fixed 09/12/26** | Yourself; another user needs `core.edit` or `core.create`. **Still open:** the closed-list check at Mailhelper.php:1900 (`!$item->record_type == 'O'`) can never be true |
+| `mail_lst.renew` (site) | site/tmpl/profile/subscriptions.php:76 | site/src/Controller/Mail_lstController.php:236 | Renews the subscription (previously wrote nothing: undefined `$row`, now fixed) | **Fixed 09/12/26** | Own subscription only (user id from the session, not the request) |
+| `mailshot.send` (site) | site/src/View/Mail_lsts/HtmlView.php:266 | site/src/Controller/MailshotController.php:44 | Queues the mailshot (the fatal error at :57 is fixed) | **Fixed 09/12/26** | Author of the list |
+| `mailshot.cancelSending` (site) | site/src/View/Mail_lsts/HtmlView.php:290 | site/src/Controller/MailshotController.php:79 | UPDATE lists and mailshots | **Fixed 09/12/26** | `isAuthor` (unchanged) |
+| `mailshot.discard` (site) | site/src/View/Mail_lsts/HtmlView.php:279 | site/src/Controller/MailshotController.php | Deletes the mailshot | **Fixed 09/12/26** | `isAuthor` (unchanged) |
+| `system.checkRenewalsForList` (via `buildLink`) | ReportsController.php:1165 | SystemController.php:122 | `UPDATE #__ra_mail_subscriptions SET expiry_date=created WHERE state=1 and list_id=2` (:124-125) | Open | core.manage only |
 
 Read-only, no action needed: `mailshot.showMailshot`, `dataload.cancel`. (`profile.showSubscriptionDetails` is read-only but does not check ownership, so any logged-in user can read any subscription.)
 
+Unused admin view methods that built token-less links (`Mail_lsts\HtmlView::defineActions`, `sendButton`, `scheduleButton`, `discardButton`, `cancelButton`) were deleted 09/12/26.
+
 **Related findings:**
 
-- **Critical:** `mail_lst.processEmail` (site/src/Controller/Mail_lstController.php:151) trusts tokens from `Mailhelper::encode` (:476), which are reversible obfuscation. Anyone can forge one to unsubscribe, cancel or renew any subscription, or cancel all of a user's subscriptions (mode 4), without logging in. Replace with `TokenHelper`.
-- **High:** more token-less GET links that write: Discard links (site/src/View/Mail_lsts/HtmlView.php:279, administrator/tmpl/mail_lsts/default.php:200), `$addAction` links (mail_lsts/default.php:215, :221, :320), Schedule via JavaScript GET (:81), `system.checkRenewals` (SystemController.php:59, mass UPDATE), and `reports.checkDatabase`, which deletes orphan rows when the page is viewed (ReportsController.php:240-275, :488).
-- **High:** `mail_lst.prime` (Mail_lstController.php:212) has no token or permission check (and unquoted SQL, below).
-- **Bugs:** admin `mail_lst.purge` uses `(INT) $row->$id` (:266), so recipients are never deleted. Admin `mailshot.send` takes `$force` as a method parameter, so `&force=Y` in the URL is ignored.
+- **Critical:** **Fixed 09/12/26 on branch new-tokens.** `mail_lst.processEmail` (site/src/Controller/Mail_lstController.php:151) trusted tokens from `Mailhelper::encode` (:476), which are reversible obfuscation. Anyone could forge one to unsubscribe, cancel or renew any subscription, or cancel all of a user's subscriptions (mode 4), without logging in. Now uses `TokenHelper`, with link validity periods and a legacy fallback until 1 Feb 2027.
+- **High:** more token-less GET links that write:
+  - Discard links (site/src/View/Mail_lsts/HtmlView.php:279, administrator/tmpl/mail_lsts/default.php:200) and the `$addAction` send/cancel links (mail_lsts/default.php:215, :221, :320): **fixed 09/12/26**.
+  - `reports.checkDatabase`, which deleted orphan rows when the page was viewed (ReportsController.php:240-275, :488): **fixed 09/12/26**, method deleted (superseded by com_ra_tools `reports.checkDatabase`). Its unique checks (users without a preferred name, duplicated profile names, users receiving system emails, profiles with id 0, orphan `#__user_usergroup_map` rows) were not carried across.
+  - **Still open:** Schedule via JavaScript GET (`mailshot.schedule`, mail_lsts/default.php:81); `subscription.persist` dropdown link; `system.checkRenewals` (SystemController.php:59, mass UPDATE).
+- **High:** **Fixed 09/12/26.** `mail_lst.prime` (Mail_lstController.php:212) had no token or permission check (and unquoted SQL, below). It now checks the token and `core.edit`.
+- **Bugs:** admin `mail_lst.purge` used `(INT) $row->$id` (:266), so recipients were never deleted: **fixed 09/12/26**. Admin `mailshot.send` took `$force` as a method parameter, so `&force=Y` was ignored: **fixed 09/12/26**.
 
 ### 2. SQL injection risks
 
+All High items fixed 09/12/26 on ra-mailman branch `remediation` (not yet committed). Medium and Low items are still open.
+
 | Severity | File:line(s) | Code / variable | Source of value | Fix |
 |---|---|---|---|---|
-| High | administrator/src/Model/SubscriptionsModel.php:158-160, 169-171 | `'l.id = ' . $list_id`, `'a.method_id = ' . $method_id` | `filter[list_id]`, `filter[method_id]` (unfiltered) | `(int)` |
-| High | administrator/src/Model/Import_reportsModel.php:151-153, 157-159 | same | same | `(int)` |
-| High | administrator/src/Model/MailshotsModel.php:148, 154; RecipientsModel.php:147, 153 | `mail_list_id = ' . $this->list_id` | Falls back to `filter[list_id]` | `(int)` |
-| High | administrator/src/Controller/Mail_lstController.php:218 → `setPrime` :345, :353, :359 | `group_primary ="' . $group_code . '"` | Raw POST `jform['group_code']` | `quote()`; add token and permission check |
-| High | administrator/src/Controller/Mail_lstController.php:673 → :718; site/src/Helpers/Mailhelper.php:587 | `'AND s.list_id=' . $list_id` | `getCmd('list_id')`: `list_id=s.list_id` returns every list's subscribers. The failed access check (:664-668) does not `return` | `(int)`; `return` after the check |
+| High | administrator/src/Model/SubscriptionsModel.php:158-160, 169-171 | `'l.id = ' . $list_id`, `'a.method_id = ' . $method_id` | `filter[list_id]`, `filter[method_id]` (unfiltered) | `(int)`. **Fixed 09/12/26** |
+| High | administrator/src/Model/Import_reportsModel.php:151-153, 157-159 | same | same | `(int)`. **Fixed 09/12/26** |
+| High | administrator/src/Model/MailshotsModel.php:148, 154; RecipientsModel.php:147, 153 | `mail_list_id = ' . $this->list_id` | Falls back to `filter[list_id]` | `(int)`. **Fixed 09/12/26** |
+| High | administrator/src/Controller/Mail_lstController.php:218 → `setPrime` :345, :353, :359 | `group_primary ="' . $group_code . '"` | Raw POST `jform['group_code']` | `quote()`; add token and permission check. **Fixed 09/12/26**: group code quoted, `prime` checks the token and `core.edit` |
+| High | administrator/src/Controller/Mail_lstController.php:673 → :718; site/src/Helpers/Mailhelper.php:587 | `'AND s.list_id=' . $list_id` | `getCmd('list_id')`: `list_id=s.list_id` returns every list's subscribers. The failed access check (:664-668) does not `return` | `(int)`; `return` after the check. **Fixed 09/12/26**: `getInt`, `return` added, `getDescription` casts to `(int)` |
 | Medium | site/src/Helpers/DataLoadProcessor.php:180, 272 | `$this->list_id` | Session form data (admin, token on POST) | `(int)` |
 | Low | administrator/src/Controller/ReportsController.php:433 | `preferred_name="' . $row->preferred_name . '"` | User-editable profile name (second-order) | `quote()` |
 | Low | ReportsController.php:75, 176, 178, 182, 729; site/src/Helpers/Mailhelper.php:208; administrator/tmpl/reports/corporate.php:39 | `code="' . $code . '"`, `LIKE "' . $area_code . '%"` | `getDefaultGroup()` (profile or user state) | `quote()` |
