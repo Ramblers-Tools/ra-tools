@@ -4,6 +4,7 @@
  * 19/01/26 CB Changes to implement new radius selection
  * 20/11/26 CB show radius distance as miles
  * 30/08/28 CB correct use of menu setting
+ * 14/12/26 CB optional latitude, longitude and label in place of a group (walks notifier)
  */
 // No direct access
 defined('_JEXEC') or die;
@@ -24,8 +25,18 @@ if ($radius == '') {
    $radius = $this->menu_params->get('radius_miles', '25');
 }
 
-echo '<h2>Map showing ' . $radius . ' miles radius around group ' . $group . ' ' . PHP_EOL;    
-echo $this->toolsHelper->lookupGroup($group) . '</h2>' . PHP_EOL;
+// A centre point may be given instead of a group, e.g. from the walks notifier
+$latitude = (float) $this->app->input->getString('latitude', '');
+$longitude = (float) $this->app->input->getString('longitude', '');
+$usePoint = ($latitude >= -90 && $latitude <= 90 && $latitude != 0
+        && $longitude >= -180 && $longitude <= 180 && $longitude != 0);
+if ($usePoint) {
+    $label = htmlspecialchars(trim($this->app->input->getString('label', '')), ENT_QUOTES, 'UTF-8');
+    echo '<h2>Map showing ' . (int) $radius . ' miles radius around ' . ($label === '' ? 'the chosen point' : $label) . '</h2>' . PHP_EOL;
+} else {
+    echo '<h2>Map showing ' . $radius . ' miles radius around group ' . $group . ' ' . PHP_EOL;
+    echo $this->toolsHelper->lookupGroup($group) . '</h2>' . PHP_EOL;
+}
 $intro = $this->menu_params->get('page_intro', '');
 if (!$intro == '') {
     echo $intro;
@@ -39,7 +50,11 @@ $wa->registerAndUseStyle('leaflet', 'https://cdnjs.cloudflare.com/ajax/libs/leaf
 $wa->registerAndUseScript('leaflet', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/leaflet.min.js');
 
 // Get the item with latitude and longitude
-$item = $this->toolsHelper->getItem('SELECT latitude, longitude from #__ra_groups where code="' . $group . '"');
+if ($usePoint) {
+    $item = (object) ['latitude' => $latitude, 'longitude' => $longitude];
+} else {
+    $item = $this->toolsHelper->getItem('SELECT latitude, longitude from #__ra_groups where code="' . $group . '"');
+}
 
 // Display Leaflet map with radius circle
 echo '<div id="map" style="height: 400px; margin: 20px 0;"></div>' . PHP_EOL;

@@ -4,6 +4,7 @@
  * 10/08/26 CB Created
  * 03/12/CB CB tidied
  * 07/12/26 CB save and delete the preferences of the logged in user
+ * 14/12/26 CB or of the addressee, for a guest who arrived from the link in a notification email
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Controller;
@@ -12,16 +13,18 @@ namespace Ramblers\Component\Ra_tools\Site\Controller;
 
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Router\Route;
+use Ramblers\Component\Ra_tools\Site\Helpers\NotifierHelper;
 
 /**
  * Walk notifier: both tasks are invoked by POST with a form token, and act only
- * on the preferences of the logged in user
+ * on the preferences of NotifierHelper::userId(): the logged in user or, for a guest
+ * who arrived from the link in a notification email, its addressee
  */
 class NotifierController extends BaseController {
 
     public function save() {
         $this->checkToken();
-        if ($this->app->getIdentity()->guest) {
+        if (NotifierHelper::userId() <= 0) {
             $this->setRedirect(Route::_('index.php?option=com_users&view=login', false), 'Please log in', 'warning');
             return;
         }
@@ -52,7 +55,7 @@ class NotifierController extends BaseController {
 
     public function delete() {
         $this->checkToken();
-        if ($this->app->getIdentity()->guest) {
+        if (NotifierHelper::userId() <= 0) {
             $this->setRedirect(Route::_('index.php?option=com_users&view=login', false), 'Please log in', 'warning');
             return;
         }

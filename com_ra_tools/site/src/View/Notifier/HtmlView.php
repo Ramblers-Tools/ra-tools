@@ -2,6 +2,7 @@
 
 /**
  * 07/12/26 CB created from Misc / notifier: walk notifier preferences of the logged in user
+ * 14/12/26 CB a guest who arrived from the link in a notification email sees the addressee's preferences
  */
 
 namespace Ramblers\Component\Ra_tools\Site\View\Notifier;
@@ -13,6 +14,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
+use Ramblers\Component\Ra_tools\Site\Helpers\NotifierHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
 
 class HtmlView extends BaseHtmlView {
@@ -21,12 +23,15 @@ class HtmlView extends BaseHtmlView {
     protected $item;
     protected $params;
     protected $toolsHelper;
+    // Name of the addressee, when a guest arrived from the link in a notification email
+    protected $tokenUserName = '';
 
     public function display($tpl = null) {
         $app = Factory::getApplication();
 
-        // Only available to logged in users: others are sent to the login page and returned here
-        if ($app->getIdentity()->guest) {
+        // Only available to logged in users, and to guests who arrived from the link in a
+        // notification email: others are sent to the login page and returned here
+        if (NotifierHelper::userId() <= 0) {
             $return = base64_encode(Uri::getInstance()->toString());
             $app->enqueueMessage('Please log in to set up walk notifications', 'notice');
             $app->redirect(Route::_('index.php?option=com_users&view=login&return=' . $return, false));
@@ -37,6 +42,9 @@ class HtmlView extends BaseHtmlView {
         $this->item = $this->get('Item');
         $this->params = $app->getParams('com_ra_tools');
         $this->toolsHelper = new ToolsHelper;
+        if (NotifierHelper::isTokenUser()) {
+            $this->tokenUserName = NotifierHelper::userName(NotifierHelper::userId());
+        }
         $app->setUserState('com_ra_tools.notifier.data', null);
 
         $wa = $this->document->getWebAssetManager();

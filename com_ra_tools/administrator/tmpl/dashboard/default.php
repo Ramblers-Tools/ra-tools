@@ -151,7 +151,7 @@ if (ComponentHelper::isEnabled('com_ra_events', true)) {
 
         if ($eventsCanDo->get('core.create')) {
             $eventsItems[] = ['label' => 'List of Bookings', 'url' => 'index.php?option=com_ra_events&view=bookings'];
-            $eventsItems[] = ['label' => 'Event Reports', 'url' => 'index.php?option=com_ra_events&view=reports'];
+            $eventsItems[] = ['label' => 'Reports', 'url' => 'index.php?option=com_ra_events&view=reports'];
             $eventsItems[] = ['label' => 'Import list of bookings', 'url' => 'index.php?option=com_ra_events&view=dataload'];
             $eventsItems[] = ['label' => 'API Sites', 'url' => 'index.php?option=com_ra_tools&view=apisites'];
         }
@@ -307,6 +307,7 @@ if (ComponentHelper::isEnabled('com_ra_develop', true)) {
         ['label' => 'Extension Types', 'url' => 'index.php?option=com_ra_develop&view=extension_types'],
         ['label' => 'Extensions', 'url' => 'index.php?option=com_ra_develop&view=extensions'],
         ['label' => 'Product by Organisations', 'url' => 'index.php?option=com_ra_develop&view=productusage'],
+        ['label' => 'Reports', 'url' => 'index.php?option=com_ra_develop&view=reports'],
     ];
 
     if ($developCanDo->get('core.admin')) {

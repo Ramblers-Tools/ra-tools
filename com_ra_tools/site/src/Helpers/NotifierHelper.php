@@ -3,6 +3,8 @@
 /**
  * 07/12/26 CB created: shared by view Notifier, Misc / notifier_results and the email batch (stage 3)
  * 07/12/26 CB getDueNotifiers, getWalkRows, buildEmailBody and markSent for command ra-tools.walksnotify
+ * 14/12/26 CB buildEmailBody: link to task system.processEmail with a TokenHelper token for the user
+ * 14/12/26 CB userId / setTokenUser: a guest arriving from the email link edits the addressee's preferences
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -20,81 +22,80 @@ use Joomla\Database\DatabaseInterface;
 class NotifierHelper {
 
     public const KM_PER_MILE = 1.609344;
+
+    /**
+     * TokenHelper function code for the link in the notification email.
+     * RA Tools uses function codes 10-19 (RA Events uses 00-09, RA MailMan 30-35)
+     */
+    public const TOKEN_FUNCTION = '10';
+
+    /**
+     * Days for which the link in a notification email is accepted
+     */
+    public const TOKEN_MAX_DAYS = 90;
+
+    /**
+     * Session key holding the id of the user a guest may act for, set by system.processEmail
+     */
+    public const SESSION_TOKEN_USER = 'com_ra_tools.notifier.token_user';
     public const DAY_NAMES = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday',
         5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
 
     /**
-     * The preferences of a user, or null if none have been saved
+     * HTML body (without the preamble added by ToolsHelper::sendEmail) listing the walks
      */
-    public static function getPreferences(int $userId): ?object {
-        if ($userId <= 0) {
-            return null;
+    public static function buildEmailBody(object $prefs, array $rows): string {
+        $e = fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+        $cell = 'style="border:1px solid #ccc;padding:4px;vertical-align:top;"';
+
+        // Website from the RA Tools settings: the batch job does not know the address of the site
+        $site = rtrim((string) ComponentHelper::getParams('com_ra_tools')->get('website', ''), '/');
+        if (!str_starts_with($site, 'http')) {
+            $site = '';
         }
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
-                ->select('*')
-                ->from($db->quoteName('#__ra_walk_notifiers'))
-                ->where($db->quoteName('user_id') . ' = ' . $userId);
-
-        return $db->setQuery($query)->loadObject() ?: null;
-    }
-
-    /**
-     * Day names for the days held as JSON in the preferences, e.g. ["Saturday","Sunday"]
-     */
-    public static function dayNames(string $daysJson): array {
-        $names = [];
-        foreach ((array) json_decode($daysJson, true) as $day) {
-            if (isset(self::DAY_NAMES[(int) $day])) {
-                $names[] = self::DAY_NAMES[(int) $day];
+        $body = '<p>Dear ' . $e($prefs->preferred_name) . ',</p>';
+        $body .= '<p>Here are ' . count($rows) . ' walk' . (count($rows) === 1 ? '' : 's')
+                . ' matching your preferences: ' . self::describe($prefs, $site !== '', $site) . '.</p>';
+        $body .= '<table style="border-collapse:collapse;">';
+        $body .= '<tr><th ' . $cell . '>Date</th><th ' . $cell . '>Start</th><th ' . $cell . '>Walk</th>'
+                . '<th ' . $cell . '>Distance</th><th ' . $cell . '>Group</th></tr>';
+        foreach ($rows as $row) {
+            $title = $e($row->title);
+            if (str_starts_with($row->url, 'http')) {
+                $title = '<a href="' . $e($row->url) . '">' . $title . '</a>';
             }
+            $body .= '<tr>';
+            $body .= '<td ' . $cell . '>' . $e($row->date) . ($row->time !== '' ? '<br>' . $e($row->time) : '') . '</td>';
+            $body .= '<td ' . $cell . '>' . $e($row->start) . '</td>';
+            $body .= '<td ' . $cell . '>' . $title . ($row->grade !== '' ? '<br>' . $e($row->grade) : '') . '</td>';
+            $body .= '<td ' . $cell . '>' . $e($row->distance) . '</td>';
+            $body .= '<td ' . $cell . '>' . $e($row->group) . '</td>';
+            $body .= '</tr>';
+        }
+        $body .= '</table>';
+
+        $token = false;
+        if (str_starts_with($site, 'http')) {
+            // The token carries the user id (and the notifier record id as the reference)
+            $tokenHelper = new TokenHelper();
+            $token = $tokenHelper->encodeToken((int) $prefs->user_id, self::TOKEN_FUNCTION, (int) $prefs->id);
+        }
+        if ($token !== false) {
+            $url = $site . '/index.php?option=com_ra_tools&task=system.processEmail&token=' . rawurlencode($token);
+            $body .= '<p>To change your preferences or stop these emails, '
+                    . '<a href="' . $e($url) . '">open your Walks notifier</a>.</p>';
+        } else {
+            $body .= '<p>To change your preferences or stop these emails, log in to ';
+            if (str_starts_with($site, 'http')) {
+                $url = $site . '/index.php?option=com_ra_tools&view=notifier';
+                $body .= '<a href="' . $e($url) . '">' . $e($site) . '</a>';
+            } else {
+                $body .= 'the website';
+            }
+            $body .= ' and open the Walks notifier.</p>';
         }
 
-        return $names;
-    }
-
-    /**
-     * Readable summary of the preferences
-     */
-    public static function describe(object $prefs): string {
-        $text = 'Walks of ' . (int) $prefs->min . ' to ' . (int) $prefs->max . ' miles';
-        $text .= ' on ' . implode(', ', self::dayNames((string) $prefs->days));
-        $text .= ', starting within ' . (int) $prefs->radius . ' miles of ' . $prefs->postcode;
-        $text .= ', in the next ' . (int) $prefs->lookahead_weeks . ' weeks';
-
-        return $text;
-    }
-
-    /**
-     * Latitude and longitude of a UK postcode, from postcodes.io; null if not found
-     */
-    public static function postcodeToLatLng(string $postcode): ?array {
-        $postcode = strtoupper(preg_replace('/\s+/', '', trim($postcode)));
-        if ($postcode === '') {
-            return null;
-        }
-
-        $ch = curl_init('https://api.postcodes.io/postcodes/' . rawurlencode($postcode));
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_TIMEOUT => 10,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_USERAGENT => 'RamblersLibrary/1.0',
-        ]);
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($response === false || $httpCode !== 200) {
-            return null;
-        }
-        $data = json_decode($response, true);
-        if (($data['status'] ?? 0) !== 200 || empty($data['result'])) {
-            return null;
-        }
-
-        return ['latitude' => (float) $data['result']['latitude'], 'longitude' => (float) $data['result']['longitude']];
+        return $body;
     }
 
     /**
@@ -134,6 +135,50 @@ class NotifierHelper {
     }
 
     /**
+     * Day names for the days held as JSON in the preferences, e.g. ["Saturday","Sunday"]
+     */
+    public static function dayNames(string $daysJson): array {
+        $names = [];
+        foreach ((array) json_decode($daysJson, true) as $day) {
+            if (isset(self::DAY_NAMES[(int) $day])) {
+                $names[] = self::DAY_NAMES[(int) $day];
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Readable summary of the preferences
+     */
+    public static function describe(object $prefs, bool $withMap = true, string $baseUrl = ''): string {
+        // Returns HTML (already escaped). With $withMap, a map pin follows the postcode, opening
+        // a map of the search circle in a new window (as on the walks programme).
+        // $baseUrl (e.g. the website setting) makes the link and icon absolute, for emails
+        // sent by the batch job, where the address of the site is not known
+        $e = fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+        $text = 'Walks of ' . (int) $prefs->min . ' to ' . (int) $prefs->max . ' miles';
+        $text .= ' on ' . $e(implode(', ', self::dayNames((string) $prefs->days)));
+        $text .= ', starting within ' . (int) $prefs->radius . ' miles of ' . $e($prefs->postcode);
+        if ($withMap && (float) $prefs->latitude != 0 && (float) $prefs->longitude != 0) {
+            $target = 'index.php?option=com_ra_tools&view=misc&layout=circle'
+                    . '&latitude=' . (float) $prefs->latitude . '&longitude=' . (float) $prefs->longitude
+                    . '&radius=' . (int) $prefs->radius . '&label=' . rawurlencode((string) $prefs->postcode);
+            $toolsHelper = new ToolsHelper();
+            if ($baseUrl === '') {
+                $text .= ' ' . $toolsHelper->imageButton('P', $target, true);
+            } else {
+                $base = rtrim($baseUrl, '/') . '/';
+                $text .= ' <a href="' . $e($base . $target) . '" target="_blank">'
+                        . '<img src="' . $e($base . $toolsHelper->image_folder . 'map_pin.png') . '"'
+                        . ' alt="Map" width="20" height="20"></a>';
+            }
+        }
+        $text .= ', in the next ' . (int) $prefs->lookahead_weeks . ' weeks';
+        return $text;
+    }
+
+    /**
      * Notifiers due to be sent: notifications switched on, user not blocked, today is their
      * chosen day and nothing has been sent today. With $force, run_day and last_sent are ignored.
      *
@@ -163,6 +208,22 @@ class NotifierHelper {
     }
 
     /**
+     * The preferences of a user, or null if none have been saved
+     */
+    public static function getPreferences(int $userId): ?object {
+        if ($userId <= 0) {
+            return null;
+        }
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $db->getQuery(true)
+                ->select('*')
+                ->from($db->quoteName('#__ra_walk_notifiers'))
+                ->where($db->quoteName('user_id') . ' = ' . $userId);
+
+        return $db->setQuery($query)->loadObject() ?: null;
+    }
+
+    /**
      * Plain values for each walk in the feed, for use in an email (the standard displays need
      * JavaScript, so cannot be used). Values come from the walk objects, not from the raw feed.
      */
@@ -178,14 +239,14 @@ class NotifierHelper {
                 $startPostcode = '';
             }
             $rows[] = (object) [
-                'date' => $text('{dowddmm}'),
-                'time' => $text('{startTime}'),
-                'group' => $text('{group}'),
-                'title' => $text('{title}'),
-                'distance' => $text('{distance}'),
-                'grade' => $text('{nationalGrade}'),
-                'start' => trim($startPlace . ($startPostcode !== '' ? ' (' . $startPostcode . ')' : '')),
-                'url' => (string) $walk->getIntValue('admin', 'nationalUrl'),
+                        'date' => $text('{dowddmm}'),
+                        'time' => $text('{startTime}'),
+                        'group' => $text('{group}'),
+                        'title' => $text('{title}'),
+                        'distance' => $text('{distance}'),
+                        'grade' => $text('{nationalGrade}'),
+                        'start' => trim($startPlace . ($startPostcode !== '' ? ' (' . $startPostcode . ')' : '')),
+                        'url' => (string) $walk->getIntValue('admin', 'nationalUrl'),
             ];
         }
 
@@ -193,44 +254,12 @@ class NotifierHelper {
     }
 
     /**
-     * HTML body (without the preamble added by ToolsHelper::sendEmail) listing the walks
+     * True if the current visitor is a guest acting for the addressee of an email link
      */
-    public static function buildEmailBody(object $prefs, array $rows): string {
-        $e = fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-        $cell = 'style="border:1px solid #ccc;padding:4px;vertical-align:top;"';
+    public static function isTokenUser(): bool {
+        $identity = Factory::getApplication()->getIdentity();
 
-        $body = '<p>Dear ' . $e($prefs->preferred_name) . ',</p>';
-        $body .= '<p>Here are ' . count($rows) . ' walk' . (count($rows) === 1 ? '' : 's')
-                . ' matching your preferences: ' . $e(self::describe($prefs)) . '.</p>';
-        $body .= '<table style="border-collapse:collapse;">';
-        $body .= '<tr><th ' . $cell . '>Date</th><th ' . $cell . '>Start</th><th ' . $cell . '>Walk</th>'
-                . '<th ' . $cell . '>Distance</th><th ' . $cell . '>Group</th></tr>';
-        foreach ($rows as $row) {
-            $title = $e($row->title);
-            if (str_starts_with($row->url, 'http')) {
-                $title = '<a href="' . $e($row->url) . '">' . $title . '</a>';
-            }
-            $body .= '<tr>';
-            $body .= '<td ' . $cell . '>' . $e($row->date) . ($row->time !== '' ? '<br>' . $e($row->time) : '') . '</td>';
-            $body .= '<td ' . $cell . '>' . $e($row->start) . '</td>';
-            $body .= '<td ' . $cell . '>' . $title . ($row->grade !== '' ? '<br>' . $e($row->grade) : '') . '</td>';
-            $body .= '<td ' . $cell . '>' . $e($row->distance) . '</td>';
-            $body .= '<td ' . $cell . '>' . $e($row->group) . '</td>';
-            $body .= '</tr>';
-        }
-        $body .= '</table>';
-
-        $site = rtrim((string) ComponentHelper::getParams('com_ra_tools')->get('website', ''), '/');
-        $body .= '<p>To change your preferences or stop these emails, log in to ';
-        if (str_starts_with($site, 'http')) {
-            $url = $site . '/index.php?option=com_ra_tools&view=notifier';
-            $body .= '<a href="' . $e($url) . '">' . $e($site) . '</a>';
-        } else {
-            $body .= 'the website';
-        }
-        $body .= ' and open the Walks notifier.</p>';
-
-        return $body;
+        return ($identity === null || $identity->guest) && self::userId() > 0;
     }
 
     /**
@@ -243,6 +272,74 @@ class NotifierHelper {
                 ->set($db->quoteName('last_sent') . ' = ' . $db->quote(Factory::getDate()->toSql()))
                 ->where($db->quoteName('id') . ' = ' . $id);
         $db->setQuery($query)->execute();
+    }
+
+    /**
+     * Latitude and longitude of a UK postcode, from postcodes.io; null if not found
+     */
+    public static function postcodeToLatLng(string $postcode): ?array {
+        $postcode = strtoupper(preg_replace('/\s+/', '', trim($postcode)));
+        if ($postcode === '') {
+            return null;
+        }
+
+        $ch = curl_init('https://api.postcodes.io/postcodes/' . rawurlencode($postcode));
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_USERAGENT => 'RamblersLibrary/1.0',
+        ]);
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($response === false || $httpCode !== 200) {
+            return null;
+        }
+        $data = json_decode($response, true);
+        if (($data['status'] ?? 0) !== 200 || empty($data['result'])) {
+            return null;
+        }
+
+        return ['latitude' => (float) $data['result']['latitude'], 'longitude' => (float) $data['result']['longitude']];
+    }
+
+    /**
+     * Let this (guest) session act for the given user, until the session ends
+     */
+    public static function setTokenUser(int $userId): void {
+        Factory::getApplication()->getSession()->set(self::SESSION_TOKEN_USER, $userId);
+    }
+
+    /**
+     * The user whose preferences are being viewed or changed: the logged in user or,
+     * for a guest who arrived from the link in a notification email, the addressee.
+     * Zero if neither.
+     */
+    public static function userId(): int {
+        $app = Factory::getApplication();
+        $identity = $app->getIdentity();
+        if ($identity && !$identity->guest) {
+            return (int) $identity->id;
+        }
+
+        return (int) $app->getSession()->get(self::SESSION_TOKEN_USER, 0);
+    }
+
+    /**
+     * Name to address a user by: preferred name from the profile, else the Joomla name
+     */
+    public static function userName(int $userId): string {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $db->getQuery(true)
+                ->select('COALESCE(NULLIF(TRIM(p.preferred_name), ' . $db->quote('') . '), u.name)')
+                ->from($db->quoteName('#__users', 'u'))
+                ->join('LEFT', $db->quoteName('#__ra_profiles', 'p') . ' ON p.id = u.id')
+                ->where('u.id = ' . $userId);
+
+        return (string) $db->setQuery($query)->loadResult();
     }
 
 }

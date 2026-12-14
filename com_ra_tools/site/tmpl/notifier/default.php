@@ -1,6 +1,7 @@
 <?php
 /**
  * 07/12/26 CB created from Misc / notifier
+ * 14/12/26 CB show whose preferences they are, for a guest who arrived from an email link
  */
 // No direct access
 defined('_JEXEC') or die;
@@ -17,9 +18,12 @@ echo '<h2>' . $this->escape((string) $this->params->get('page_title', 'Walks not
 if ($intro !== '') {
     echo $intro;
 }
+if ($this->tokenUserName !== '') {
+    echo '<p>Walk notification preferences for <b>' . $this->escape($this->tokenUserName) . '</b></p>';
+}
 
 if ($this->item) {
-    echo '<p><b>Your current preferences:</b> ' . $this->escape(NotifierHelper::describe($this->item));
+    echo '<p><b>Your current preferences:</b> ' . NotifierHelper::describe($this->item);
     echo ((int) $this->item->state === 1) ? '' : ' <span class="text-danger">(notifications are switched off)</span>';
     echo '</p>';
     $resultsUrl = 'index.php?option=com_ra_tools&view=misc&layout=notifier' . ($itemId > 0 ? '&Itemid=' . $itemId : '');

@@ -9,6 +9,10 @@
             <item><![CDATA[Walk notifier: members can register to be emailed about walks that suit them, choosing the day it is sent, how many weeks ahead to look, which days they walk, a distance range, and how far from their postcode]]></item>
             <item><![CDATA[New admin view Walk Notifiers lists the members who have registered, and can be searched]]></item>
             <item><![CDATA[Housekeeping plugin 1.1.0 adds the command ra-tools.walksnotify, to be run each night from cron, which sends each registered member their matching walks]]></item>
+            <item><![CDATA[The notification email has a link that lets the member change or stop their notifications without logging in]]></item>
+            <item><![CDATA[A map pin beside the postcode shows the area being searched]]></item>
+            <item><![CDATA[Area details: the location link opens Google Maps again]]></item>
+            <item><![CDATA[Dashboard: links to RA Events and RA Develop reports]]></item>
         </note>
     </changelog>
     <changelog>

@@ -2,6 +2,7 @@
 
 /**
  * 07/12/26 CB created: walk notifier preferences of the current user
+ * 14/12/26 CB current user from NotifierHelper::userId (logged in, or addressee of an email link)
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Model;
@@ -19,7 +20,7 @@ class NotifierModel extends FormModel {
      * The preferences of the current user, or null if none have been saved
      */
     public function getItem(): ?object {
-        return NotifierHelper::getPreferences((int) Factory::getApplication()->getIdentity()->id);
+        return NotifierHelper::getPreferences(NotifierHelper::userId());
     }
 
     public function getForm($data = [], $loadData = true) {
@@ -48,7 +49,11 @@ class NotifierModel extends FormModel {
      * @return bool
      */
     public function save(array $data): bool {
-        $userId = (int) Factory::getApplication()->getIdentity()->id;
+        $userId = NotifierHelper::userId();
+        if ($userId <= 0) {
+            $this->setError('Please log in');
+            return false;
+        }
         $coords = NotifierHelper::postcodeToLatLng((string) ($data['postcode'] ?? ''));
         if ($coords === null) {
             $this->setError('Postcode ' . ($data['postcode'] ?? '') . ' was not found');
