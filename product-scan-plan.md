@@ -1,8 +1,8 @@
 # Product scan: design and project plan
 
-*RA Tools / RA Develop · Revision 4, 13 December 2026: scan limited to active, public products; open questions settled*
+*RA Tools / RA Develop · Revision 5, 14 December 2026: every product is a single component or has a package; RA Develop's builds API removed*
 
-**Summary:** A nightly cron job on ramblers.tools sends each of the ~15 remote sites the list of extensions it tracks. The list comes from `ra_extensions` and covers active extensions of active products with a public repository. Each site replies with the version it has installed of each one, and the master replaces that site's rows in `ra_product_usage`. The remote side is one new read-only API endpoint in **ra-tools**, which every site already has. ra-tools also creates the API user the master needs. The master side is a console command in **RA Develop**, built the same way as `ra_events:eventscopy`. Manual editing of product usage will be deprecated.
+**Summary:** A nightly cron job on ramblers.tools sends each of the ~15 remote sites the list of extensions it tracks. The list comes from `ra_extensions` and covers active extensions of active products with a public repository. Each site replies with the version it has installed of each one, and the master replaces that site's rows in `ra_product_usage`. A product's version is the version of its package or, if it has none, of its single component. The remote side is one new read-only API endpoint in **ra-tools**, which every site already has. ra-tools also creates the API user the master needs. The master side is a console command in **RA Develop**, built the same way as `ra_events:eventscopy`. Manual editing of product usage will be deprecated.
 
 ## Contents
 
@@ -28,15 +28,15 @@
 | 7 | Where does ra-develop live? | **`Ramblers-Tools/ra-develop`.** | Access is now set up, through the CharlieBigley-Tools account and the `github-tools` SSH alias. The products work is already on its `main` branch (20b1f6a). |
 | 8 | Which products are scanned? | **Only active, public products:** `ra_products.state = 1` and `public_repo = 1`, and within those, extensions with `ra_extensions.state = 1`. | The scan list is a single query on the master. Products that are inactive or private are never requested, and their usage rows are left alone. Every product in scope has a public repository, so its latest release can be read from GitHub without logging in. |
 | 9 | What happens to usage rows for a product that drops out of scope? | **Ignore them.** They can be deleted by hand if necessary. | The scan never reads, updates or deletes rows for out-of-scope products. The matrix only shows in-scope products, so those rows stay out of view. |
-| 10 | What is the version of a product with neither a package nor a component? | **0.0.1.** | The scanner records 0.0.1 as the product version. The real versions of its extensions are still kept in `ra_product_usage_extensions`. |
+| 10 | How is a product's version found? | **Every product is either a single component or has a package.** This replaces the earlier 0.0.1 fallback, which is no longer needed. | Each product has one *main extension*: its package, or its component if it has no package. The product's version is the main extension's version, and the product counts as installed on a site only if its main extension is installed. |
 
 ## 2. What already exists
 
-These are the results of reading the current code in ra-tools, ra-events and ra-develop. For ra-develop, that means `Ramblers-Tools/ra-develop` `main` at 20b1f6a, plus the uncommitted schema changes described below.
+These are the results of reading the current code in ra-tools, ra-events and ra-develop. For ra-develop, that means `Ramblers-Tools/ra-develop` `beta` at bcf88bb (2.0.5).
 
 | Asset | Where | What it gives us | Gap |
 |---|---|---|---|
-| `ra_products` | com_ra_develop install SQL | Product name, GitHub repository name, `state`, and **`public_repo`** (new, defaults to 1). | `public_repo` exists only in the install SQL, which isn't committed yet. Existing installations, including ramblers.tools, need an update script. |
+| `ra_products` | com_ra_develop install SQL | Product name, GitHub repository name, `state`, and **`public_repo`** (defaults to 1). | None. `public_repo` was added in 2.0.4, and `script.php` adds it to existing installations. |
 | `ra_extensions` | com_ra_develop install SQL | One row per Joomla extension, with `name` (the Joomla element), `product_id`, `extension_type_id` and `state`. **This is the master list for the scan.** | Every seed row has `product_id = 1`. There are no package rows, and no plugin rows apart from the types. |
 | `ra_extension_types` | com_ra_develop install SQL | Component, Module, Plugin - cli, Plugin - system. | No Package type. No mapping to Joomla's `type` and plugin `folder`, which the scan needs to match `#__extensions` exactly. |
 | `ra_product_usage` | com_ra_develop install SQL | One row per product and organisation code, with a unique key on the pair. `organisation_code` is CHAR(4), which fits both Area and Group codes. | No version and no last-seen date. |
@@ -83,6 +83,8 @@ JOIN #__ra_products p        ON p.id = e.product_id
 JOIN #__ra_extension_types t ON t.id = e.extension_type_id
 WHERE e.state = 1 AND p.state = 1 AND p.public_repo = 1
 ```
+
+Each product's **main extension** is its package if it has one, otherwise its single component (decision 10). When the master builds the list, it checks that every product has exactly one main extension: one package row, or no package and exactly one component row. A product that breaks this rule is left out of the scan and logged as `product_misconfigured`, so a data entry mistake can't produce a wrong version.
 
 Setting a product to unpublished, or `public_repo = 0`, takes it out of the scan. Adding an extension to a product means adding a row to `ra_extensions`. No code changes are needed, on the master or on the sites.
 
@@ -135,7 +137,7 @@ The endpoint is called with the token of a dedicated API user on each site.
 
 - **New installations.** `com_ra_tools/script.php` creates, on install, a user group "RA API scan" with only API login and the ra-tools permission the endpoint checks. It also creates a blocked-for-site-login user "ramblers.tools scan" in that group and enables its Joomla API token. If the group or user already exists, the step does nothing.
 - **Existing sites (rollout).** The same logic runs as a console command, `ra_tools:scanuser`, in the existing ra-tools console plugin. Re-running it is safe. It can also issue a new token on request, for rotation.
-- **Getting the token to the master.** Joomla only shows a user's token in that user's own profile. So a small ra-tools admin view, "Product scan token", shows the token with a Copy button, for super users only. The administrator pastes it into the master's `ra_api_sites` row for that site, with `sub_system = 'RA Develop'`.
+- **Getting the token to the master.** Joomla only shows a user's token in that user's own profile. So a small ra-tools admin view, "Product scan token", shows the token with a Copy button, for super users only. The administrator pastes it into the master's `ra_api_sites` row for that site, with `sub_system = 'RA Develop'` and `title` = the website's `default_group`.
 
 The user creation, group, ACL and token code goes in one helper, used by both the install script and the console command.
 
@@ -149,16 +151,15 @@ A new console plugin in ra-develop adds the command `ra_develop:productscan`, mo
 
 Adding `--site=ID` scans one site, for testing or for a "Scan now" button.
 
-1. Build the scan list with the query in section 3.1. If the list is empty, log that and stop.
+1. Build the scan list with the query in section 3.1, and find each product's main extension. Leave out and log any product that breaks the main-extension rule. If the list is empty, log that and stop.
 2. Load the sites from `ra_api_sites` where `sub_system = 'RA Develop'` and `state = 1`.
 3. Call each site's inventory endpoint through `JsonHelper`, with the scan list as the filter and a 30-second timeout.
 4. If the call fails, write a `ra_product_scans` row with its status (unreachable, 401, 404 meaning ra-tools hasn't been updated yet, or a bad response). Leave the usage rows alone, so the last known versions survive with their `last_seen` date.
 5. If it succeeds, read `meta.organisation_code` and check that it exists in `ra_organisations`. If it doesn't, log `unknown_organisation` and stop processing this site. If another site reported the same code in this run, log `duplicate_organisation` and stop processing this site. (This is how an unset `default_group` of `NS03` gets caught.)
 6. Ignore any entry in the response that wasn't in the scan list.
-7. In one transaction, **replace** the organisation's rows for the products in scope. For each in-scope product, delete its `ra_product_usage` and `ra_product_usage_extensions` rows. Then, if the site reported any of the product's extensions, insert one usage row with the product version and `last_seen` = now, and one detail row per reported extension, linked by `extension_id`. Rows for out-of-scope products are not touched (decision 9); they can be deleted by hand if necessary.
-8. Take the product version from the product's package if it has one. Otherwise, take it from its component. If it has neither, record `0.0.1` (decision 10).
-9. Store the raw inventory JSON in the scan log row, so earlier states can still be seen after a replace.
-10. Print a summary. The command exits with a non-zero code if any site failed, so cron mails the administrator.
+7. In one transaction, **replace** the organisation's rows for the products in scope. For each in-scope product, delete its `ra_product_usage` and `ra_product_usage_extensions` rows. Then, if the site reported the product's main extension, insert one usage row with the main extension's version and enabled flag, and `last_seen` = now, plus one detail row per reported extension, linked by `extension_id`. If the main extension wasn't reported, the product isn't installed on that site and no rows are written; any of its other extensions that the site did report can still be seen in the scan log. Rows for out-of-scope products are not touched (decision 9); they can be deleted by hand if necessary.
+8. Store the raw inventory JSON in the scan log row, so earlier states can still be seen after a replace.
+9. Print a summary. The command exits with a non-zero code if any site failed, so cron mails the administrator.
 
 ### 3.5 Changes to JsonHelper, in ra-tools
 
@@ -174,15 +175,15 @@ The scanner needs three changes. `getRemoteData` gets a timeout argument, becaus
 
 | Table | Repository | Change | Purpose |
 |---|---|---|---|
-| `ra_products` | ra-develop | `public_repo` TINYINT(1), default 1. Already in the install SQL. Needs an update script. | Together with `state`, decides which products are scanned. |
-| `ra_extensions` | ra-develop | No schema change. Seed data corrected: each row's `product_id` must point at the right product, and packages are added. | The master list of extensions to scan. `name` is the Joomla element. |
+| `ra_products` | ra-develop | `public_repo` TINYINT(1), default 1. Done in 2.0.4, for new and existing installations. | Together with `state`, decides which products are scanned. |
+| `ra_extensions` | ra-develop | No schema change. Seed data corrected: each row's `product_id` must point at the right product, and packages are added. Each in-scope product has one package row, or a single component row. | The master list of extensions to scan. `name` is the Joomla element. |
 | `ra_extension_types` | ra-develop | Add `joomla_type` VARCHAR(20) and `folder` VARCHAR(50). Add a 'Package' row. | Maps each type to Joomla's `#__extensions.type` and `folder`, so remote lookups are exact. |
-| `ra_product_usage` | ra-develop | Add `installed_version` VARCHAR(20), `enabled` TINYINT, `last_seen` DATETIME, `api_site_id` INT | One row per product per organisation, with the product's version. Rows for in-scope products are rewritten by each successful scan. |
+| `ra_product_usage` | ra-develop | Add `installed_version` VARCHAR(20), `enabled` TINYINT, `last_seen` DATETIME, `api_site_id` INT | One row per product per organisation, with the version of the product's main extension. Rows for in-scope products are rewritten by each successful scan. |
 | `ra_product_usage_extensions` (**new**) | ra-develop | `id`, `usage_id`, `extension_id` (→ `ra_extensions.id`), `version`, `enabled` | Every scanned extension of that product on that site. |
 | `ra_product_scans` (**new**) | ra-develop | `id`, `api_site_id`, `organisation_code`, `started`, `http_code`, `status`, `extensions_requested`, `extensions_found`, `joomla_version`, `php_version`, `message`, `inventory` (JSON) | One row per site per run. Shows when each site was last reached, why a scan failed, and what it reported. |
 | `ra_api_sites` | ra-tools | No schema change. New `sub_system` value 'RA Develop'. | One row per remote site, holding the token for that site's scan user. |
 
-Every schema change goes in a new update file in `sql/updates`, named for the next com_ra_develop version (2.0.4 or later; the manifest is at 2.0.3). Today the only update file is `0.3.0.sql`, so existing installations, including ramblers.tools, otherwise wouldn't receive `public_repo` or the new columns.
+Every schema change goes in a new update file in `sql/updates`, named for the next com_ra_develop version. The manifest is at 2.0.5, and update files exist for 0.3.0, 2.0.4 and 2.0.5, so the next is 2.0.6 or later. Existing installations, including ramblers.tools, only receive new columns and tables through these files.
 
 ## 5. Security
 
@@ -191,7 +192,7 @@ Every schema change goes in a new update file in `sql/updates`, named for the ne
 - Only super users can see the "Product scan token" view. `ra_tools:scanuser` can issue a new token to rotate it.
 - Calls use HTTPS only, and certificate verification stays on.
 - The scanner rejects codes missing from `ra_organisations` and codes reported by two sites, so one site can't overwrite another site's rows.
-- **Related fix:** the existing ra-develop builds API skips authentication (`authorizeRequest()` returns `true`, marked "TEMPORARY"). It should be closed before more API surface is added (Phase 6).
+- RA Develop no longer ships an API or a web services plugin; both were removed in 2.0.5, together with the builds API that skipped authentication. The ra-tools inventory endpoint is the only API this design adds.
 
 ## 6. Plan
 
@@ -199,13 +200,13 @@ ra-tools has to be released and installed on each site before that site can be s
 
 | Phase | Repository | Work | Size | Needs |
 |---|---|---|---|---|
-| 0 · Prerequisites | ra-develop | Commit the `public_repo` column and the seed corrections (RA Setup, ra-tweaks) to a branch in `Ramblers-Tools/ra-develop`. Correct `product_id` on the `ra_extensions` seed rows. Set `public_repo = 0` for private repositories. Make `ProductusageModel` read its list from `ra_products`. | S | None |
-| 1 · Data model | ra-develop | Add the SQL update file covering `public_repo`, the `ra_extension_types` mapping columns, the Package type, the usage columns, `ra_product_usage_extensions` and `ra_product_scans`. Fill in `ra_extensions` for every in-scope product, including packages and plugins. Update the Table and Form classes. | S | 0 |
+| 0 · Prerequisites | ra-develop | *Done in 2.0.4:* the `public_repo` column with its update path, and the seed corrections for RA Setup and ra-tweaks. *Still to do:* correct `product_id` on the `ra_extensions` seed rows, check `public_repo = 0` is set for private repositories on ramblers.tools, and make `ProductusageModel` read its list from `ra_products`. | S | None |
+| 1 · Data model | ra-develop | Add the SQL update file covering `public_repo`, the `ra_extension_types` mapping columns, the Package type, the usage columns, `ra_product_usage_extensions` and `ra_product_scans`. Fill in `ra_extensions` for every in-scope product, including packages and plugins, so that each has one package or a single component. Update the Table and Form classes. | S | 0 |
 | 2 · Remote endpoint | ra-tools | Build `InventoryController`, `InventoryModel`, the JSON:API view and the route. Filter by the requested list. Add the ACL check and tests. Make the JsonHelper changes. | M | None |
 | 3 · Scan user | ra-tools | Write the shared helper that creates the group, user and token. Call it from the `script.php` install step. Add the `ra_tools:scanuser` console command and the "Product scan token" admin view. Release Phases 2 and 3 together in `pkg_ra_tools`. | M | None |
-| 4 · Scanner and screens | ra-develop | Build the console plugin and `ra_develop:productscan`: scan list query, validation, replacing in-scope rows, scan log, `--site` option and exit codes. Show versions in the matrix, add the extension detail and scan log views, and retire manual editing. | M–L | 1, 2 |
-| 5 · Rollout | Sites | Pilot on ramblers.tools itself and two remote sites. Then for each site: update ra-tools, run `ra_tools:scanuser` (new installations get the user automatically), check `default_group`, and paste the token into the master's `ra_api_sites`. Add the cron job once the schedule is decided. | S per site | 2, 3, 4 |
-| 6 · Hardening | ra-develop | Remove the builds API auth bypass. Document operation, token rotation and how to add a product to the scan. | S | 4 |
+| 4 · Scanner and screens | ra-develop | Build the console plugin and `ra_develop:productscan`: scan list query with the main-extension check, validation, replacing in-scope rows, scan log, `--site` option and exit codes. Show versions in the matrix, add the extension detail and scan log views, and retire manual editing. | M–L | 1, 2 |
+| 5 · Rollout | Sites | Pilot on ramblers.tools itself and two remote sites. Then for each site: update ra-tools, run `ra_tools:scanuser` (new installations get the user automatically), check `default_group`, and paste the token into the master's `ra_api_sites`. A site on a subdomain, such as test.ramblers.tools, needs its own valid HTTPS certificate. Add the cron job once the schedule is decided. | S per site | 2, 3, 4 |
+| 6 · Hardening | ra-develop | Document operation, token rotation and how to add a product to the scan. | S | 4 |
 
 *S is a day or two, M is roughly a week. These are rough sizes for review, not commitments.*
 
@@ -219,8 +220,6 @@ ra-tools has to be released and installed on each site before that site can be s
 
 ## 7. Prerequisites: issues found in the current code
 
-- **The new `public_repo` column and seed corrections aren't committed.** They exist only as local changes to `install.mysql.utf8.sql` in ra-develop. The install SQL also only takes effect on new installations, and the only update file is `0.3.0.sql`, so existing sites need an update script too.
-  *Where: ra-develop com_ra_develop/administrator/sql/*
 - **`public_repo` defaults to 1, and the seed rows don't set it.** Every product, including ra-develop itself, counts as public until someone changes it. Products with private repositories need `public_repo = 0` set explicitly.
   *Where: ra-develop install.mysql.utf8.sql, ra_products*
 - **Every `ra_extensions` seed row points at product 1 (RA Tools).** As it stands, the scan would credit every extension to RA Tools. There are also no package rows, and no plugin rows apart from the plugin types.
@@ -231,8 +230,6 @@ ra-tools has to be released and installed on each site before that site can be s
   *Where: ra-tools com_ra_tools/administrator/config.xml*
 - **An ra-tools update script would fail.** `updates/2.4.sql` defines `sub_system` twice and has no `title` column. Any site that got `ra_api_sites` through that update path would hit an error. With the pull design, only the master's copy matters, so check that copy.
   *Where: ra-tools com_ra_tools/administrator/sql/updates/2.4.sql*
-- **The builds API accepts unauthenticated writes.** `authorizeRequest()` returns `true` and is marked "TEMPORARY: Allow public API access for testing".
-  *Where: ra-develop api/src/Controller/BuildsController.php*
 
 ## 8. Still open
 
@@ -240,4 +237,4 @@ ra-tools has to be released and installed on each site before that site can be s
 
 ---
 
-*Based on the code in ra-tools (1208ce9), ra-events (aeb4d39) and ra-develop (`Ramblers-Tools/ra-develop` main at 20b1f6a, plus uncommitted changes to install.mysql.utf8.sql), as of 13 December 2026.*
+*Based on the code in ra-tools (1208ce9) and ra-events (aeb4d39) as of 13 December 2026, and ra-develop (`Ramblers-Tools/ra-develop` beta at bcf88bb, 2.0.5) as of 14 December 2026.*
