@@ -91,8 +91,8 @@ class ReportsController extends FormController {
         if ((count($rows) > 1) AND ($this->toolsHelper->isSuperuser())) {
             echo $this->toolsHelper->buildTaskButton('com_ra_mailman', 'system.purgeAllUsers', 'Purge All', [], 'red');
         }
-
-        echo $this->toolsHelper->backButton($this->back);
+        $back = 'administrator/index.php?option=com_ra_tools&view=reports';
+        echo $this->toolsHelper->backButton($back);
     }
 
     private function breadcrumbsExtra($label, $report) {

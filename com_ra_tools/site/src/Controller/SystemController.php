@@ -26,6 +26,8 @@
  * 09/11/26 CB Replaced getDbo with DatabaseInterface
  * 16/11/26 RH eventOrganiser: no debug output when the organiser has no email; message on the event page
  * 28/11/26 CB contact, emailContact, walkLeader: id read with getInt
+ * 14/12/26 CB processEmail: link from the walks notifier email opens view Notifier, where a guest
+ *             can change the addressee's preferences without logging in
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Controller;
@@ -40,6 +42,8 @@ use \Joomla\CMS\Object\CMSObject;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Ramblers\Component\Ra_events\Site\Helpers\EventsHelper;
+use Ramblers\Component\Ra_tools\Site\Helpers\NotifierHelper;
+use Ramblers\Component\Ra_tools\Site\Helpers\TokenHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
 
 /**
@@ -350,6 +354,69 @@ class SystemController extends FormController {
         $this->toolsHelper->showSql($query);
 //        $this->setRedirect('index.php?option=com_ra_tools&task=system.emailContact&id=3');
 //        $this->redirect;
+    }
+
+    /**
+     * Invoked by the user clicking the link in a walks notifier email
+     * (NotifierHelper::buildEmailBody). The token carries the user id, function code
+     * NotifierHelper::TOKEN_FUNCTION and the id of their #__ra_walk_notifiers record.
+     *
+     * Control passes to view Notifier, where the addressee's criteria can be created or updated.
+     * A guest is not logged in: for the rest of their session they may view and change the
+     * addressee's walk notifier preferences only (NotifierHelper::setTokenUser), as MailMan's
+     * links do for subscriptions. A logged in user always sees their own preferences.
+     */
+    public function processEmail() {
+        $redirect = Route::_('index.php?option=com_ra_tools&view=notifier', false);
+        $invalid = 'Sorry, this link is not valid. Please log in to the website to manage your walk notifications';
+
+        $tokenHelper = new TokenHelper;
+        $details = $tokenHelper->decodeToken($this->input->getString('token', ''));
+        if ($details === false || $details->function_code !== NotifierHelper::TOKEN_FUNCTION
+                || $details->user_id <= 0) {
+            $this->app->enqueueMessage($invalid, 'error');
+            $this->setRedirect($redirect);
+            return;
+        }
+        if ($details->num_days > NotifierHelper::TOKEN_MAX_DAYS) {
+            $this->app->enqueueMessage('Sorry, this link has expired. Please log in to the website '
+                    . 'to manage your walk notifications', 'warning');
+            $this->setRedirect($redirect);
+            return;
+        }
+
+        // The user must still exist and be allowed to log in
+        $sql = 'SELECT u.id, COALESCE(NULLIF(TRIM(p.preferred_name), ""), u.name) AS name '
+                . 'FROM #__users AS u '
+                . 'LEFT JOIN #__ra_profiles AS p ON p.id = u.id '
+                . 'WHERE u.block = 0 AND u.id = ' . (int) $details->user_id;
+        $user = $this->toolsHelper->getItem($sql);
+        if (is_null($user)) {
+            $this->app->enqueueMessage($invalid, 'error');
+            $this->setRedirect('index.php');
+            return;
+        }
+
+        $current = $this->app->getIdentity();
+        if ($current->guest) {
+            NotifierHelper::setTokenUser((int) $user->id);
+            $message = 'Hi ' . htmlspecialchars($user->name, ENT_QUOTES, 'UTF-8') . ', ';
+            if ($details->reference_id > 0 && is_null(NotifierHelper::getPreferences((int) $user->id))) {
+                $message .= 'your walk notification preferences have been deleted. You can set them up again below';
+            } else {
+                $message .= 'you can change your walk notification preferences below';
+            }
+            $this->app->enqueueMessage($message, 'info');
+        } elseif ((int) $current->id !== (int) $user->id) {
+            $this->app->enqueueMessage('This link was sent to '
+                    . htmlspecialchars($user->name, ENT_QUOTES, 'UTF-8')
+                    . ', but you are logged in as somebody else. The preferences below are your own', 'warning');
+        } elseif ($details->reference_id > 0 && is_null(NotifierHelper::getPreferences((int) $user->id))) {
+            $this->app->enqueueMessage('Your walk notification preferences have been deleted. '
+                    . 'You can set them up again below', 'info');
+        }
+
+        $this->setRedirect($redirect);
     }
 
     public function walkLeader() {

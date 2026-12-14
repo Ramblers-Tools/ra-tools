@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+    <layout title="Configure Walks notifier">
+        <message>
+            <![CDATA[Logged in users set the criteria for walks they would like to be told about]]>
+        </message>
+    </layout>
+    <fields name="params">
+        <fieldset name="basic" label="Options">
+            <field name="page_intro"
+                   type="editor"
+                   label="Introduction"
+                   description="Optional text shown above the form"
+                   filter="safehtml"/>
+        </fieldset>
+    </fields>
+</metadata>

@@ -16,6 +16,7 @@
  * 09/11/26 CB escape output when displaying it
  * 05/12/26 CB show Member_roles
  * 07/12/26 CB Events: List of Profiles, if RA MailMan not active (access decided by RA Events)
+ * 07/12/26 CB System Tools: link to Walk Notifiers
  */
 // No direct access
 \defined('_JEXEC') or die;
@@ -63,6 +64,7 @@ if ($toolsHelper->isSuperuser()) { // (SUPERUSER ONLY)
 }
 $sysToolsItems[] =  ['label' => 'Show your access permissions', 'url' => 'index.php?option=com_ra_tools&task=system.showAccess'];
 $sysToolsItems[] = ['label' => 'System Reports', 'url' => 'index.php?option=com_ra_tools&view=reports'];
+$sysToolsItems[] = ['label' => 'Walk Notifiers', 'url' => 'index.php?option=com_ra_tools&view=walknotifiers'];
 
 if ($canDo->get('core.admin')) {
     $versions = $toolsHelper->getVersions('com_ra_tools');
@@ -149,7 +151,7 @@ if (ComponentHelper::isEnabled('com_ra_events', true)) {
 
         if ($eventsCanDo->get('core.create')) {
             $eventsItems[] = ['label' => 'List of Bookings', 'url' => 'index.php?option=com_ra_events&view=bookings'];
-            $eventsItems[] = ['label' => 'Event Reports', 'url' => 'index.php?option=com_ra_events&view=reports'];
+            $eventsItems[] = ['label' => 'Reports', 'url' => 'index.php?option=com_ra_events&view=reports'];
             $eventsItems[] = ['label' => 'Import list of bookings', 'url' => 'index.php?option=com_ra_events&view=dataload'];
             $eventsItems[] = ['label' => 'API Sites', 'url' => 'index.php?option=com_ra_tools&view=apisites'];
         }
@@ -305,6 +307,7 @@ if (ComponentHelper::isEnabled('com_ra_develop', true)) {
         ['label' => 'Extension Types', 'url' => 'index.php?option=com_ra_develop&view=extension_types'],
         ['label' => 'Extensions', 'url' => 'index.php?option=com_ra_develop&view=extensions'],
         ['label' => 'Product by Organisations', 'url' => 'index.php?option=com_ra_develop&view=productusage'],
+        ['label' => 'Reports', 'url' => 'index.php?option=com_ra_develop&view=reports'],
     ];
 
     if ($developCanDo->get('core.admin')) {

@@ -7,6 +7,7 @@ namespace Ramblers\Plugin\Console\Ra_houskeeping\Extension;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\Event\SubscriberInterface;
 use Ramblers\Plugin\Console\Ra_houskeeping\CliCommand\HousekeepingCommand;
+use Ramblers\Plugin\Console\Ra_houskeeping\CliCommand\WalksnotifyCommand;
 
 final class Ra_houskeeping extends CMSPlugin implements SubscriberInterface
 {
@@ -20,5 +21,6 @@ final class Ra_houskeeping extends CMSPlugin implements SubscriberInterface
     public function registerCommands(): void
     {
         $this->getApplication()->addCommand(new HousekeepingCommand());
+        $this->getApplication()->addCommand(new WalksnotifyCommand());
     }
 }
