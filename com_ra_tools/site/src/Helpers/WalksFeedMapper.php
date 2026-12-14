@@ -11,6 +11,8 @@
  * 14/11/26 RH Changed-walk marker from the ra_tweaks settings
  * 15/11/26 RH The leader's link (Walks Manager's link to a site or file, often a GPX route)
  * 18/11/26 RH Routes uploaded through ra_tweaks (route) and the GPX / OS Maps / Outdoor Active labels (route_labels)
+ * 20/11/26 RH The route walked: a member's recording from the app, shown by ra_tweaks (route_walked), only
+ *             when the walk has no planned route
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -34,7 +36,8 @@ class WalksFeedMapper {
      * @param int    $weeks      Only walks starting within this many weeks (0 for no limit)
      * @param \DateTimeImmutable|null $now  For tests; defaults to the current time
      * @param \DateTimeImmutable|null $generatedAt  When the walks were fetched
-     * @param array  $routes     Routes leaders uploaded: walk id => {gpx_url, page_url?}. Empty when the
+     * @param array  $routes     Routes leaders uploaded: walk id => {gpx_url?, page_url?, walked?: {gpx_url,
+     *                           page_url?}}, walked being the recording ra_tweaks shows. Empty when the
      *                           group doesn't use ra_tweaks walk routes.
      */
     public static function feed(array $response, string $groupCode, string $groupName, string $walkPage,
@@ -150,7 +153,8 @@ class WalksFeedMapper {
     /**
      * One walk, or null if it has no id, title or start time.
      *
-     * @param array|null $route  The route a leader uploaded for this walk ({gpx_url, page_url?}), if any
+     * @param array|null $route  The route a leader uploaded for this walk ({gpx_url, page_url?}), if any,
+     *                          and the route walked ({walked: {gpx_url, page_url?}}) when a member recorded it
      */
     public static function walk(array $w, string $walkPage = '', ?array $route = null): ?array {
         $id = trim((string) ($w['id'] ?? ''));
@@ -185,7 +189,9 @@ class WalksFeedMapper {
             'url' => self::walkUrl($id, $walkPage, $w['url'] ?? null),
             'link' => self::link($w['external_url'] ?? null),
             'route' => self::route($route),
-            'route_labels' => self::routeLabels($w, self::route($route) !== null),
+            // The planned route always wins: a recording is only sent for a walk without one.
+            'route_walked' => self::route($route) === null ? self::route($route['walked'] ?? null) : null,
+            'route_labels' => self::routeLabels($w, self::route($route) !== null || self::route($route['walked'] ?? null) !== null),
         ];
         return array_filter($walk, fn($v) => $v !== null);
     }

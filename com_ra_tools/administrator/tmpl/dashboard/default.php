@@ -14,6 +14,8 @@
  * 24/08/26 CB RA members: invoke dataload from com_ra_members
  * 02/11/26 CB tools / access permissions: add link to update access permissions
  * 09/11/26 CB escape output when displaying it
+ * 05/12/26 CB show Member_roles
+ * 07/12/26 CB Events: List of Profiles, if RA MailMan not active (access decided by RA Events)
  * 07/12/26 CB System Tools: link to Walk Notifiers
  */
 // No direct access
@@ -113,6 +115,7 @@ if (ComponentHelper::isEnabled('com_ra_members', true)) {
         ['label' => 'Members', 'url' => 'index.php?option=com_ra_members&view=members'],
         ['label' => 'Areas and Groups', 'url' => 'index.php?option=com_ra_members&view=organisations'],
         ['label' => 'Roles', 'url' => 'index.php?option=com_ra_members&view=roles'],
+        ['label' => 'Member Roles', 'url' => 'index.php?option=com_ra_members&view=member_roles'],
     ];
 
     if ($membersCanDo->get('core.create')) {
@@ -151,6 +154,13 @@ if (ComponentHelper::isEnabled('com_ra_events', true)) {
             $eventsItems[] = ['label' => 'Event Reports', 'url' => 'index.php?option=com_ra_events&view=reports'];
             $eventsItems[] = ['label' => 'Import list of bookings', 'url' => 'index.php?option=com_ra_events&view=dataload'];
             $eventsItems[] = ['label' => 'API Sites', 'url' => 'index.php?option=com_ra_tools&view=apisites'];
+        }
+
+        // Profiles are maintained here only if RA MailMan is not active, and only by
+        // Super Users and members of the com_ra_members user group (decided by RA Events)
+        $profileAccess = '\\Ramblers\\Component\\Ra_events\\Administrator\\Helper\\ProfileAccessHelper';
+        if (class_exists($profileAccess) && $profileAccess::showProfilesLink()) {
+            $eventsItems[] = ['label' => 'List of Profiles', 'url' => 'index.php?option=com_ra_events&view=profiles'];
         }
 
         if ($toolsHelper->isSuperuser()) {

@@ -1,16 +1,12 @@
 <?php
 
 /**
- * @version     4.1.6
- * @package     com_ra_tools
- * @copyright   Copyright (C) 2021. All rights reserved.
- * @license     GNU General Public License version 2 or later; see LICENSE.txt
- * @author      Charlie <webmaster@bigley.me.uk> - https://www.stokeandnewcastleramblers.org.uk
  * 11/04/25 CB Created
  * 25/03/25 CB change number of columns to 2
  * 08/04/25 CB sort names, omit folders
  * 28/04/26 CB omit hidden files and temp file
  * 09/11/26 CB Updates for Joomla 6 compatibility
+ * 06/12/26 CB Remove delete button (did not work)
  */
 // No direct access
 defined('_JEXEC') or die;
@@ -19,9 +15,7 @@ use Joomla\CMS\Factory;
 use \Joomla\Uri\Uri;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsTable;
 
-//$app = \Joomla\CMS\Factory::getApplication();
-//var_dump($this->menu_params);
-//echo "<br>";
+
 //$title = $this->params->get('page_title', '');
 if (is_null($this->menu_params)) {
     $folder = "/images";
@@ -115,12 +109,8 @@ for ($row = 0; ($row + 1) <= $max_rows; $row++) {
                 } else {
                     $target = $this->working_folder . '/' . $name;
                 }
-                $details = $this->objHelper->buildLink($target, $value, true);
-                if ($this->canDo->get('core.delete')) {
-//                  echo 'delete' . $target_delete;
-                    $details .= $this->toolsHelper->buildLink($target_delete . $value, '<i class="icon-trash" ></i>');
-                }
-            }
+                $details = $this->toolsHelper->buildLink($target, $value, true);
+            }   
         } else {
             $details = '';
         }

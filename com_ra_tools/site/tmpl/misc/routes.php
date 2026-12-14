@@ -14,6 +14,7 @@
  * 13/04/25 CB delete warning about Lat/Long out of range
  * 09/11/26 CB Updates for Joomla 6 compatibility
  * 16/11/26 CB new option to show folder contents as editable list
+ * 06/12/26 CB folder in URL shows the map even if the menu item is set to allow editing
  */
 // No direct access
 defined('_JEXEC') or die;
@@ -76,6 +77,10 @@ $target_folder = $queryFolder !== '' ? $queryFolder
 $gpx = $queryGpx !== '' ? $queryGpx : $menuGpx;
 if ($queryGpx !== '') {
     $display_type = 'S';
+} elseif ($display_type === 'E' && ($queryFolder !== '' || $queryTargetFolder !== '')) {
+    // A folder in the URL (e.g. "Show on a map" from the gpxs list) asks for the map,
+    // otherwise a menu item set to "allow editing" would redirect straight back to the list
+    $display_type = 'L';
 }
 if (str_starts_with($gpx, '/')) {
     $gpx = substr($gpx, 1);

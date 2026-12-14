@@ -1,4 +1,4 @@
--- 4.4.5: walk notifier preferences, one record per user
+-- 4.5.4: walk notifier preferences, one record per user
 CREATE TABLE IF NOT EXISTS `#__ra_walk_notifiers` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` INT UNSIGNED NOT NULL,

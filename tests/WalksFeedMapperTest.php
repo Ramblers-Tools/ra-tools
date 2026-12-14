@@ -169,6 +169,15 @@ foreach ([null, [], ['gpx_url' => ''], ['gpx_url' => 'javascript:alert(1)'], ['g
     $w = WalksFeedMapper::walk(walk(), $page, $bad);
     check(!isset($w['route']) && !isset($w['route_labels']), 'no usable route, neither field: ' . json_encode($bad));
 }
+// The route walked (a member's recording ra_tweaks shows).
+$walked = ['gpx_url' => 'https://example.org/images/walk-routes/walked-100000001-ab12cd34.gpx', 'page_url' => 'https://example.org/index.php?option=com_content&view=article&id=535&walk=100000001'];
+$w = WalksFeedMapper::walk(walk(), $page, $route + ['walked' => $walked]);
+check($w['route'] === $route && !isset($w['route_walked']), 'a planned route wins: no route_walked');
+$w = WalksFeedMapper::walk(walk(), $page, ['walked' => $walked]);
+check(!isset($w['route']) && $w['route_walked'] === $walked && $w['route_labels'] === ['gpx'], 'only a walked route: route_walked and a gpx label');
+$w = WalksFeedMapper::walk(walk(), $page, $route);
+check(!isset($w['route_walked']), 'no recording, no route_walked');
+
 $labels = fn(array $changes, bool $has = false) => WalksFeedMapper::routeLabels(walk($changes), $has);
 check($labels(['description' => 'See https://explore.osmaps.com/route/1'], false) === ['os_maps'], 'OS Maps in the description');
 check($labels(['external_url' => 'https://osmaps.com/r/1']) === ['os_maps'], 'OS Maps as the external URL');

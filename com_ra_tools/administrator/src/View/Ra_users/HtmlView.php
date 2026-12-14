@@ -2,6 +2,7 @@
 
 /**
  * 25/10/26 CB Created
+ * 11/12/26 CB signed-in users only, no User Manager check (relies on the signature)
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\View\Ra_users;
@@ -23,8 +24,11 @@ class HtmlView extends BaseHtmlView {
     public $groupSelectionValid;
 
     public function display($tpl = null) {
-        if (!Factory::getApplication()->getIdentity()->authorise('core.manage', 'com_users')) {
-            throw new \RuntimeException('You are not authorised to select users.', 403);
+        // No User Manager check: the list only shows users when its signature is valid
+        // for the signed-in user, and only the form's own access control lets the
+        // field (and so the signature) be shown
+        if ((int) Factory::getApplication()->getIdentity()->id === 0) {
+            throw new \RuntimeException('You must be signed in to select users.', 403);
         }
 
         $model = $this->getModel();

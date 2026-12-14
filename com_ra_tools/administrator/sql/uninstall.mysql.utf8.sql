@@ -12,4 +12,6 @@ DROP TABLE IF EXISTS `#__ra_logfile`;
 DROP TABLE IF EXISTS `#__ra_organisations`;
 DROP TABLE IF EXISTS `#__ra_nations`;
 DROP TABLE IF EXISTS `#__ra_walk_notifiers`;
+DROP TABLE IF EXISTS `#__ra_profiles_audit`;
+DROP TABLE IF EXISTS `#__ra_profiles`;
 set FOREIGN_KEY_CHECKS=1;

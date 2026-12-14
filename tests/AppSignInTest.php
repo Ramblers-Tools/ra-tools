@@ -72,7 +72,7 @@ check(AppSignIn::deviceName('Dalvik/2.1.0 (Linux; U; Android 15)') === 'Android 
 
 // Bookings
 $row = fn(array $changes = []) => $changes + [
-    'id' => '7', 'event_id' => '42', 'num_places' => '2', 'partner' => '', 'state' => '1', 'is_paid' => '0',
+    'id' => '7', 'event_id' => '42', 'num_places' => '2', 'partner' => '', 'state' => '1', 'amount_paid' => null,
     'title' => 'Christmas &amp; dinner', 'event_date' => '2026-12-04', 'event_date_end' => null, 'event_time' => '19:00',
     'location' => '<p>The Inn</p>', 'requires_payment' => '1', 'event_state' => '1',
 ];
@@ -81,6 +81,8 @@ check($b['event_title'] === 'Christmas & dinner' && $b['location'] === 'The Inn'
 check($b['start'] === '2026-12-04T19:00:00+00:00', 'the start is UK time');
 check($b['status'] === 'confirmed' && $b['places'] === 2 && $b['guests'] === ['Sam'], 'status, places and guests come through');
 check($b['requires_payment'] === true && $b['is_paid'] === false, 'payment is shown');
+check(AppBookings::booking($row(['amount_paid' => '60.00']), [], '')['is_paid'] === true, 'an amount recorded by the treasurer means paid');
+check(AppBookings::booking($row(['amount_paid' => '0.00']), [], '')['is_paid'] === false, 'but nothing paid is not');
 check($b['url'] === 'https://example.org/index.php?option=com_ra_events&view=event&id=42', 'the event page is linked');
 foreach (['0' => 'requested', '-1' => 'waiting_list', '-2' => 'cancelled', '9' => 'requested'] as $state => $status) {
     check(AppBookings::booking($row(['state' => $state]), [], '')['status'] === $status, "state $state is $status");
@@ -106,5 +108,11 @@ check(!AppSignIn::hasScope('bookings', 'footpaths'), 'an old token cannot read f
 check(!AppSignIn::hasScope('bookings footpaths', 'footpaths.write'), 'reading footpaths does not allow writing them');
 check(!AppSignIn::hasScope('bookings footpaths', 'foot'), 'part of a scope name does not count');
 check(!AppSignIn::hasScope('', 'bookings'), 'no scopes allows nothing');
+
+// Sending recorded walk routes (4.5.0).
+check(AppSignIn::hasScope(AppSignIn::SCOPES, 'walkroutes.write'), 'a new token can send a recorded walk route');
+check(!AppSignIn::hasScope('bookings footpaths', 'walkroutes.write'), 'a 4.4.0 token cannot send routes');
+check(!AppSignIn::hasScope(AppSignIn::SCOPES, 'walkroutes'), 'the write scope is not a read scope');
+check(!AppSignIn::hasScope(AppSignIn::SCOPES, 'footpaths.write'), 'new tokens still cannot write footpath records');
 check(!AppSignIn::hasScope('bookings', ''), 'an empty scope is never granted');
 echo "All passed\n";
