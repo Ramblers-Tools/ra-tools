@@ -6,6 +6,7 @@
  *             Deleted schema updates
  * 
  * 28/11/26 CB postflight: delete redundant site/tmpl/emailform/default.xml
+ * 15/12/26 CB postflight: replace console plugin ra_houskeeping with ra_housekeeping
  */
 \defined('_JEXEC') or die;
 
@@ -279,12 +280,60 @@ class Pkg_Ra_toolsInstallerScript {
             $this->deleteFile($obsolete);
         }
 
+        $this->replaceHousekeepingPlugin();
+
         $this->activateAdminTemplate();
 
         $this->message('<b>Useful links</b><br>'
                 . $this->buildButton('index.php?option=com_ra_tools&view=dashboard', 'Dashboard', false, 'granite') . '<br>'
                 . $this->buildButton('index.php?option=com_config&view=component&component=com_ra_tools', 'Configure'));
         return true;
+    }
+
+    /**
+     * 4.6.2 renamed the console plugin plg_cli_ra_houskeeping (element ra_houskeeping) to
+     * plg_ra_housekeeping (ra_housekeeping). Remove the old one, so its commands are not
+     * registered twice, and enable the new one if the old one was enabled.
+     * Done by hand rather than through the Installer, which is busy with this package.
+     */
+    private function replaceHousekeepingPlugin(): void {
+        try {
+            $db = $this->getDatabase();
+            $query = $db->getQuery(true)
+                    ->select($db->quoteName(['extension_id', 'enabled']))
+                    ->from($db->quoteName('#__extensions'))
+                    ->where($db->quoteName('type') . ' = ' . $db->quote('plugin'))
+                    ->where($db->quoteName('folder') . ' = ' . $db->quote('console'))
+                    ->where($db->quoteName('element') . ' = ' . $db->quote('ra_houskeeping'));
+            $old = $db->setQuery($query)->loadObject();
+            if ($old === null) {
+                return;
+            }
+
+            if ((int) $old->enabled === 1) {
+                $query = $db->getQuery(true)
+                        ->update($db->quoteName('#__extensions'))
+                        ->set($db->quoteName('enabled') . ' = 1')
+                        ->where($db->quoteName('type') . ' = ' . $db->quote('plugin'))
+                        ->where($db->quoteName('folder') . ' = ' . $db->quote('console'))
+                        ->where($db->quoteName('element') . ' = ' . $db->quote('ra_housekeeping'));
+                $db->setQuery($query)->execute();
+            }
+
+            $db->setQuery($db->getQuery(true)
+                    ->delete($db->quoteName('#__extensions'))
+                    ->where($db->quoteName('extension_id') . ' = ' . (int) $old->extension_id))->execute();
+            $folder = JPATH_PLUGINS . '/console/ra_houskeeping';
+            if (is_dir($folder)) {
+                Folder::delete($folder);
+            }
+            $this->message('Console plugin plg_cli_ra_houskeeping replaced by plg_ra_housekeeping'
+                    . ((int) $old->enabled === 1 ? ' (enabled)' : ' (enable it under System > Plugins to use its commands)')
+                    . '. Cron jobs using ra-tools.walksnotify must now use ra_tools:walksnotify');
+        } catch (\Throwable $exception) {
+            $this->message('Unable to remove the old console plugin ra_houskeeping: ' . $exception->getMessage()
+                    . '. Please uninstall plg_cli_ra_houskeeping under System > Extensions', 'warning');
+        }
     }
 
     public function preflight($type, $parent): bool {

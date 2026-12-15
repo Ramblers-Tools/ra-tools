@@ -2,7 +2,7 @@
 
 /**
  * 07/12/26 CB created: shared by view Notifier, Misc / notifier_results and the email batch (stage 3)
- * 07/12/26 CB getDueNotifiers, getWalkRows, buildEmailBody and markSent for command ra-tools.walksnotify
+ * 07/12/26 CB getDueNotifiers, getWalkRows, buildEmailBody and markSent for command ra_tools:walksnotify
  * 14/12/26 CB buildEmailBody: link to task system.processEmail with a TokenHelper token for the user
  * 14/12/26 CB userId / setTokenUser: a guest arriving from the email link edits the addressee's preferences
  */
