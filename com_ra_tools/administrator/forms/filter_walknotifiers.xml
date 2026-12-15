@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fields name="filter">
+        <field name="search"
+               type="text"
+               label="Search"
+               description="Search by name, email or postcode; id:n for a single record"
+               hint="Search"
+               class="js-stools-search-string" />
+
+        <field name="state"
+               type="list"
+               label="Status"
+               onchange="this.form.submit();">
+            <option value="">- Select status -</option>
+            <option value="1">Notifications on</option>
+            <option value="0">Notifications off</option>
+        </field>
+
+        <field name="run_day"
+               type="list"
+               label="Send on"
+               onchange="this.form.submit();">
+            <option value="">- Send on -</option>
+            <option value="1">Monday</option>
+            <option value="2">Tuesday</option>
+            <option value="3">Wednesday</option>
+            <option value="4">Thursday</option>
+            <option value="5">Friday</option>
+            <option value="6">Saturday</option>
+            <option value="7">Sunday</option>
+        </field>
+    </fields>
+
+    <fields name="list">
+        <field name="fullordering"
+               type="list"
+               label="Sort"
+               onchange="this.form.submit();"
+               default="preferred_name ASC">
+            <option value="">Sort by</option>
+            <option value="preferred_name ASC">Name ascending</option>
+            <option value="preferred_name DESC">Name descending</option>
+            <option value="a.postcode ASC">Postcode ascending</option>
+            <option value="a.postcode DESC">Postcode descending</option>
+            <option value="a.run_day ASC">Send on ascending</option>
+            <option value="a.run_day DESC">Send on descending</option>
+            <option value="a.created ASC">Registered ascending</option>
+            <option value="a.created DESC">Registered descending</option>
+            <option value="a.id ASC">ID ascending</option>
+            <option value="a.id DESC">ID descending</option>
+        </field>
+
+        <field name="limit"
+               type="limitbox"
+               label="Number of items"
+               class="input-mini"
+               default="25"
+               onchange="this.form.submit();" />
+    </fields>
+</form>

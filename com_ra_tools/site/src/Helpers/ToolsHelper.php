@@ -35,6 +35,7 @@
  * 06/12/26 CB iconTaskButton renamed buildTaskIcon, takes component, validates parameters, adds aria-label
  * 07/12/26 CB sendEmail uses RA Delivery only if it is enabled and configured, otherwise the Joomla mailer
  * 09/12/26 CB checkUsergroup rewritten: public, returns the group id, finds Public by parent_id, optionally adds to Special
+ * 15/12/26 CB displayTypeOverride and displayTypeButton: switch walks between list and map (issue #110)
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -118,6 +119,45 @@ class ToolsHelper {
         $class = $this->lookupColourCode($colour, 'B');
         //       echo "colour=$colour, code=$code, class=$class<br>";
         return $this->buildLink($url, $text, $newWindow, $class);
+    }
+
+    /**
+     * The walks display types that may be chosen from the URL (display_type=...).
+     * Others (csv, printed, leaders ...) can only be chosen in the menu item.
+     */
+    public const URL_DISPLAY_TYPES = ['simple', 'map'];
+
+    /**
+     * display_type from the URL if it is one of URL_DISPLAY_TYPES, otherwise $default
+     * (the value from the menu item, component settings or user state)
+     */
+    public static function displayTypeOverride($default) {
+        $requested = Factory::getApplication()->getInput()->getCmd('display_type', '');
+
+        return in_array($requested, self::URL_DISPLAY_TYPES, true) ? $requested : $default;
+    }
+
+    /**
+     * Button to show the walks again as a map (when shown as a simple list) or as a
+     * simple list (when shown as a map), calling the current page with display_type
+     * changed, so Itemid, group, day etc. carry over. Blank for any other display type.
+     */
+    public function displayTypeButton($displayType) {
+        if ($displayType === 'simple') {
+            $switchTo = 'map';
+            $label = 'Show as map';
+        } elseif ($displayType === 'map') {
+            $switchTo = 'simple';
+            $label = 'Show as list';
+        } else {
+            return '';
+        }
+        // A copy, so the current request's URI is not changed for anything else that uses it
+        $uri = clone Uri::getInstance();
+        $uri->setVar('display_type', $switchTo);
+        $url = htmlspecialchars($uri->toString(), ENT_QUOTES, 'UTF-8');
+
+        return '<div class="mt-3">' . $this->buildButton($url, $label, false, 'mintcake') . '</div>';
     }
 
     public function buildDashboardReportBlock($title, array $links, $newWindow = false) {

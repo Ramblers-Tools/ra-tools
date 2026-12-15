@@ -1,14 +1,15 @@
 <?php
 
-namespace Ramblers\Plugin\Console\Ra_houskeeping\Extension;
+namespace Ramblers\Plugin\Console\Ra_housekeeping\Extension;
 
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\Event\SubscriberInterface;
-use Ramblers\Plugin\Console\Ra_houskeeping\CliCommand\HousekeepingCommand;
+use Ramblers\Plugin\Console\Ra_housekeeping\Command\HousekeepingCommand;
+use Ramblers\Plugin\Console\Ra_housekeeping\Command\WalksnotifyCommand;
 
-final class Ra_houskeeping extends CMSPlugin implements SubscriberInterface
+final class Ra_housekeeping extends CMSPlugin implements SubscriberInterface
 {
     public static function getSubscribedEvents(): array
     {
@@ -20,5 +21,6 @@ final class Ra_houskeeping extends CMSPlugin implements SubscriberInterface
     public function registerCommands(): void
     {
         $this->getApplication()->addCommand(new HousekeepingCommand());
+        $this->getApplication()->addCommand(new WalksnotifyCommand());
     }
 }

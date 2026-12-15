@@ -15,6 +15,7 @@
  * 28/11/26 CB removed public tasks update, init, checkSchema (and helpers checkColumn, checkTable):
  *          no access checks; replaced by install SQL, admin clusters.updateClusters and the admin Cluster form
  * 28/11/26 CB debug tasks email and showRemote restricted to Super Users, docs_duff deleted
+ * 15/12/26 CB showRemote reports why a fetch failed, and lists the clusters as a table
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Controller;
@@ -260,16 +261,48 @@ class ClustersController extends FormController {
 //            $message .= 'Seeking clusters from site id ' . $site_id;
 //            $this->messages[] = $message;
 //        }
-        $jsonHelper = new JsonHelper;
-        $data = $jsonHelper->getRemoteData($site_id,'/api/index.php/v1/ra_tools/clusters');
-        if ($data == false) {
-            for ($i = 0, $count = count($jsonHelper->messages); $i < $count; $i++) {
-                echo $jsonHelper->messages[$i] . '<br>';
+        $site_id = $this->input->getInt('site_id', (int) $site_id);
+        $endpoint = '/api/index.php/v1/ra_tools/clusters';
+        $esc = fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+
+        echo '<h2>Clusters from API site ' . $site_id . '</h2>';
+        $data = JsonHelper::getRemoteData($site_id, $endpoint);
+        if ($data === false) {
+            echo '<div class="alert alert-danger"><p>Unable to fetch ' . $esc($endpoint) . '</p><ul>';
+            foreach (JsonHelper::getMessages() as $message) {
+                echo '<li>' . $esc($message) . '</li>';
             }
+            echo '</ul></div>';
+            return;
         }
-  //      $endpoint = '/api/index.php/v1/ra_tools/clusters';
-  //      $data = $jsonHelper->fetchApiData($site_id, $endpoint, 1);
-        var_dump($data);        
+
+        $rows = is_array($data) ? $data : [$data];
+        if (count($rows) === 0) {
+            echo '<p>No clusters returned</p>';
+            return;
+        }
+
+        // Columns are the fields of the first record
+        $columns = array_keys((array) $rows[0]);
+        echo '<p>' . count($rows) . ' records</p>';
+        echo '<table class="table table-striped table-sm"><thead><tr>';
+        foreach ($columns as $column) {
+            echo '<th>' . $esc($column) . '</th>';
+        }
+        echo '</tr></thead><tbody>';
+        foreach ($rows as $row) {
+            $row = (array) $row;
+            echo '<tr>';
+            foreach ($columns as $column) {
+                $value = $row[$column] ?? '';
+                if (is_array($value) || is_object($value)) {
+                    $value = json_encode($value);
+                }
+                echo '<td>' . $esc($value) . '</td>';
+            }
+            echo '</tr>';
+        }
+        echo '</tbody></table>';
     }
 
 }

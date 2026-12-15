@@ -3,6 +3,63 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.6.2</version>
+        <date>2026-12-15</date>
+        <note>
+            <item><![CDATA[The walk notifier command is renamed ra_tools:walksnotify, in line with the other Ramblers console commands. Cron jobs using ra-tools.walksnotify must be changed]]></item>
+            <item><![CDATA[The housekeeping console plugin is renamed plg_ra_housekeeping (1.2.0); the old plg_cli_ra_houskeeping is removed when the package is updated, and the new one is enabled if the old one was]]></item>
+            <item><![CDATA[Walks programme, walks by day and walks matching your notifier preferences: a "Show as map" button below a simple list of walks, and "Show as list" below a map (completes issue #110)]]></item>
+            <item><![CDATA[Walks by day remembers the choice of list or map when another day is chosen]]></item>
+            <item><![CDATA[Only a simple list or a map can be chosen from a link; other displays (such as CSV or printed) are still set in the menu item]]></item>
+            <item><![CDATA[Walks for a list of groups now show the group of each walk; the walks programme no longer shows a diagnostic line, and walks by day no longer risk showing their introduction twice]]></item>
+            <item><![CDATA[Joomla 6 compatibility: no longer uses the old database trait, the old file and folder classes or jimport; failed file deletions are reported instead of stopping an install]]></item>
+            <item><![CDATA[GPX upload renames a file whose name has characters that are not allowed (for example a comma) instead of refusing it, and says so]]></item>
+            <item><![CDATA[File upload saves a file under its cleaned name, as it says it will, and asks before replacing a file that already exists]]></item>
+            <item><![CDATA[Walks Manager feed: gives up after 15 seconds if the server cannot be reached, stops if there is no API key, and reports an invalid reply; the feed address (which contains the API key) is never shown]]></item>
+            <item><![CDATA[Removed the unused, broken Areagroup form rule; the Timefield rule can now be found by forms; debug output removed from the upload page; the remote clusters page shows why a fetch failed]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.6.1</version>
+        <date>2026-12-15</date>
+        <note>
+            <item><![CDATA[RA Footpaths appears under the RA Tools admin menu instead of Components]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.6.0</version>
+        <date>2026-12-15</date>
+        <note>
+            <item><![CDATA[Full release of the 4.5.1 to 4.5.4 betas]]></item>
+            <item><![CDATA[Walk notifier: members can register to be emailed about walks that suit them; admin view Walk Notifiers; housekeeping plugin 1.1.0 adds the nightly cron command ra-tools.walksnotify]]></item>
+            <item><![CDATA[The user picker can offer members of all groups, works on front-end forms, no longer lists blocked users and remembers your last search]]></item>
+            <item><![CDATA[Emails go through RA Delivery only if it is installed, enabled and configured; otherwise Joomla's own mailer is used]]></item>
+            <item><![CDATA[The Ramblers Tools app shows a booking as paid when RA Treasurer has recorded a payment]]></item>
+            <item><![CDATA[Dashboard links to RA Events profiles and reports and RA Develop reports; other Ramblers extensions can create their usergroup on install; Area details location link opens Google Maps again]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.5.4</version>
+        <date>2026-12-14</date>
+        <note>
+            <item><![CDATA[Walk notifier: members can register to be emailed about walks that suit them, choosing the day it is sent, how many weeks ahead to look, which days they walk, a distance range, and how far from their postcode]]></item>
+            <item><![CDATA[New admin view Walk Notifiers lists the members who have registered, and can be searched]]></item>
+            <item><![CDATA[Housekeeping plugin 1.1.0 adds the command ra-tools.walksnotify, to be run each night from cron, which sends each registered member their matching walks]]></item>
+            <item><![CDATA[The notification email has a link that lets the member change or stop their notifications without logging in]]></item>
+            <item><![CDATA[A map pin beside the postcode shows the area being searched]]></item>
+            <item><![CDATA[Area details: the location link opens Google Maps again]]></item>
+            <item><![CDATA[Dashboard: links to RA Events and RA Develop reports]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.5.3</version>
         <date>2026-12-11</date>
         <note>
