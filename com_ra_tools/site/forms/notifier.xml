@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fieldset name="notifier"
+              label="Walk notification preferences">
+
+        <field
+            name="run_day"
+            type="list"
+            label="Please send it to me every"
+            description="The day of the week on which the notification email should be sent."
+            required="true"
+            default="1">
+            <option value="1">Monday</option>
+            <option value="2">Tuesday</option>
+            <option value="3">Wednesday</option>
+            <option value="4">Thursday</option>
+            <option value="5">Friday</option>
+            <option value="6">Saturday</option>
+            <option value="7">Sunday</option>
+        </field>
+
+        <field
+            name="lookahead_weeks"
+            type="number"
+            label="Look ahead weeks"
+            description="Number of weeks into the future to search for walks (up to 26)."
+            required="true"
+            default="4"
+            min="1"
+            max="26"
+            step="1"
+            filter="integer" />
+
+        <field
+            name="days"
+            type="list"
+            label="The walk must be taking place on"
+            description="Select one or more days of the week."
+            required="true"
+            multiple="true"
+            class="inputbox">
+            <option value="1">Monday</option>
+            <option value="2">Tuesday</option>
+            <option value="3">Wednesday</option>
+            <option value="4">Thursday</option>
+            <option value="5">Friday</option>
+            <option value="6">Saturday</option>
+            <option value="7">Sunday</option>
+        </field>
+
+        <field
+            name="min"
+            type="number"
+            label="The minimum length (miles)"
+            description="Minimum walk distance in miles."
+            required="true"
+            default="4"
+            min="4"
+            max="12"
+            step="1"
+            filter="integer" />
+
+        <field
+            name="max"
+            type="number"
+            label="The maximum length (miles)"
+            description="Maximum walk distance in miles."
+            required="true"
+            default="10"
+            min="6"
+            max="50"
+            step="1"
+            filter="integer" />
+
+        <field
+            name="radius"
+            type="number"
+            label="They must start within (miles)"
+            description="Maximum distance in miles from the supplied postcode to the start of the walk."
+            required="true"
+            default="20"
+            min="10"
+            max="80"
+            step="1"
+            filter="integer" />
+
+        <field
+            name="postcode"
+            type="text"
+            label="Postcode"
+            description="UK postcode used as the centre point for the search."
+            required="true"
+            maxlength="8"
+            size="8"
+            filter="string"
+            pattern="(?i)(GIR ?0AA|[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2})"
+            hint="e.g. ST7 4AB" />
+
+        <field
+            name="state"
+            type="radio"
+            label="Send notifications"
+            description="Set to No to stop notifications without losing your preferences."
+            layout="joomla.form.field.radio.switcher"
+            default="1"
+            filter="integer">
+            <option value="0">No</option>
+            <option value="1">Yes</option>
+        </field>
+        <field name="terms" 
+               type="radio" 
+               required="true" 
+               label="Terms and Conditions" 
+               >
+          <option value="1">I agree to my data being held in this website for the purpose of managing my booking, and in accordance with the Terms and Conditions.</option>
+        </field>
+
+    </fieldset>
+</form>

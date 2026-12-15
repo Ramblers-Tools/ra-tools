@@ -72,7 +72,7 @@ check(AppSignIn::deviceName('Dalvik/2.1.0 (Linux; U; Android 15)') === 'Android 
 
 // Bookings
 $row = fn(array $changes = []) => $changes + [
-    'id' => '7', 'event_id' => '42', 'num_places' => '2', 'partner' => '', 'state' => '1', 'is_paid' => '0',
+    'id' => '7', 'event_id' => '42', 'num_places' => '2', 'partner' => '', 'state' => '1', 'amount_paid' => null,
     'title' => 'Christmas &amp; dinner', 'event_date' => '2026-12-04', 'event_date_end' => null, 'event_time' => '19:00',
     'location' => '<p>The Inn</p>', 'requires_payment' => '1', 'event_state' => '1',
 ];
@@ -81,6 +81,8 @@ check($b['event_title'] === 'Christmas & dinner' && $b['location'] === 'The Inn'
 check($b['start'] === '2026-12-04T19:00:00+00:00', 'the start is UK time');
 check($b['status'] === 'confirmed' && $b['places'] === 2 && $b['guests'] === ['Sam'], 'status, places and guests come through');
 check($b['requires_payment'] === true && $b['is_paid'] === false, 'payment is shown');
+check(AppBookings::booking($row(['amount_paid' => '60.00']), [], '')['is_paid'] === true, 'an amount recorded by the treasurer means paid');
+check(AppBookings::booking($row(['amount_paid' => '0.00']), [], '')['is_paid'] === false, 'but nothing paid is not');
 check($b['url'] === 'https://example.org/index.php?option=com_ra_events&view=event&id=42', 'the event page is linked');
 foreach (['0' => 'requested', '-1' => 'waiting_list', '-2' => 'cancelled', '9' => 'requested'] as $state => $status) {
     check(AppBookings::booking($row(['state' => $state]), [], '')['status'] === $status, "state $state is $status");
