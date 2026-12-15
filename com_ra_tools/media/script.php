@@ -29,7 +29,8 @@
 
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
-use Joomla\CMS\Filesystem\File;
+use Joomla\Filesystem\File;
+use Joomla\Filesystem\Folder;
 // use Joomla\Filesystem\File;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Language\Text;
@@ -189,16 +190,24 @@ class Com_Ra_toolsInstallerScript {
     private function deleteFile($target) {
         // Not needed, could use a built in function (if details were known!)
         if (file_exists(JPATH_SITE . $target)) {
-            File::delete(JPATH_SITE . $target);
-            echo "$target deleted<br>";
+            try {
+                File::delete(JPATH_SITE . $target);
+                echo "$target deleted<br>";
+            } catch (\Exception $e) {
+                echo "$target could not be deleted<br>";
+            }
         }
     }
 
     private function deleteFolder($target) {
         // 08/10/24 CB does not seem to work!
         if (file_exists(JPATH_SITE . $target)) {
-            Folder::delete(JPATH_SITE . $target);
-            echo JPATH_SITE . "$target deleted<br>";
+            try {
+                Folder::delete(JPATH_SITE . $target);
+                echo JPATH_SITE . "$target deleted<br>";
+            } catch (\Exception $e) {
+                echo JPATH_SITE . "$target could not be deleted<br>";
+            }
         } else {
             echo "$target not found<br>";
         }

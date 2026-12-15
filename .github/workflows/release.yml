@@ -74,9 +74,9 @@ jobs:
           zip -r ../dist/packages/plg_webservices_ra_tools.zip .
           cd ..
 
-          # plg_cli_ra_houskeeping
-          cd plg_cli_ra_houskeeping
-          zip -r ../dist/packages/plg_cli_ra_houskeeping.zip .
+          # plg_ra_housekeeping
+          cd plg_ra_housekeeping
+          zip -r ../dist/packages/plg_ra_housekeeping.zip .
           cd ..
 
           # plg_user_ra_profiles
@@ -105,7 +105,7 @@ jobs:
           cp dist/packages/plg_system_ra_tools.zip      dist/pkg/packages/
           cp dist/packages/plg_user_ra_profiles.zip     dist/pkg/packages/
           cp dist/packages/plg_webservices_ra_tools.zip dist/pkg/packages/
-          cp dist/packages/plg_cli_ra_houskeeping.zip dist/pkg/packages/
+          cp dist/packages/plg_ra_housekeeping.zip dist/pkg/packages/
           cp dist/packages/tpl_ra_tools_admin.zip       dist/pkg/packages/
 
           cd dist/pkg

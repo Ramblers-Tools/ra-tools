@@ -6,7 +6,7 @@
  * removing expired log and booking guest records.
  * 09/11/26 CB Created
 */
-namespace Ramblers\Plugin\Console\Ra_houskeeping\CliCommand;
+namespace Ramblers\Plugin\Console\Ra_housekeeping\Command;
 
 \defined('_JEXEC') or die;
 

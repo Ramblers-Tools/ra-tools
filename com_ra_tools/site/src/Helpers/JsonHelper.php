@@ -10,6 +10,8 @@
  *  25/03/25 CB correct getRemoteData
  * 09/11/26 CB moved lookupApikey from ToolsHelper
  * 14/11/26 RH removed unused getUrl, which would have printed the API key
+ * 15/12/26 CB connect timeout of 15 seconds; getJson stops if there is no API key, error no longer refers to $url,
+ *          and reports a reply that is not valid JSON or lacks summary / data
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -29,6 +31,9 @@ class JsonHelper {
     //   private $api_key;
     private $url = 'https://walks-manager.ramblers.org.uk/api/volunteers/';
     public $feedType = 'walksevents';          // This can be over-written
+    // Seconds allowed to connect to a remote server: a working one answers in a second or two,
+    // so this only stops a page waiting for minutes on a server that is down
+    private const CONNECT_TIMEOUT = 15;
 
     public static function getMessages() {
         return self::$messages;
@@ -86,6 +91,10 @@ class JsonHelper {
 //
 //        $url .= '&api-key=' . $api_key . '&' . $criteria;
         $feedurl = $this->setUrl($type, $criteria);
+        if ($feedurl === false) {
+            // setUrl has already reported the missing API key
+            return;
+        }
 //        if (JDEBUG) {
 //        echo 'getJson:' . $feedurl . '<br>';
 //        }
@@ -100,8 +109,8 @@ class JsonHelper {
         curl_setopt($ch, CURLOPT_HEADER, false);         // do not include header in output
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false); // do not follow redirects
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);  // do not output result
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $max);  // allow xx seconds for timeout
-        curl_setopt($ch, CURLOPT_TIMEOUT, $max);         // allow xx seconds for timeout
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, self::CONNECT_TIMEOUT);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $max);         // allow xx seconds for the whole transfer
 //      curl_setopt($ch, CURLOPT_REFERER, "com_ra_tools"); // say who wants the feed
 
         $data = curl_exec($ch);
@@ -110,18 +119,29 @@ class JsonHelper {
         curl_close($ch);
 
         if ($httpCode !== 200) {
+            // The feed URL is not shown: it contains the API key
             $message = 'Error: ' . $httpCode;
-            $message .= ', ' . $error;
-            $toolsHelper = new Toolshelper;
-            if ($toolsHelper->isSuperuser()) {
-                $message .= ' ' . $url;
+            if ($error !== '') {
+                $message .= ', ' . $error;
             }
+            $message .= ' (Walks Manager feed ' . $type . ')';
 
             Factory::getApplication()->enqueueMessage($message, 'error');
             return;
         }
 
         $temp = json_decode($data);
+        $expected = ($count == 'Y') ? 'summary' : 'data';
+        if (!is_object($temp) || !isset($temp->$expected)) {
+            $message = 'Walks Manager feed ' . $type . ' returned an invalid response';
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $message .= ' (' . json_last_error_msg() . ')';
+            } else {
+                $message .= ' (no ' . $expected . ')';
+            }
+            Factory::getApplication()->enqueueMessage($message, 'error');
+            return;
+        }
 //        echo '<br><b>Summary</b><br>';
 //        var_dump($temp->summary);
 //        echo '<br><b>Data</b><br>';
@@ -181,7 +201,7 @@ class JsonHelper {
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_ENCODING => 'utf-8',
                     CURLOPT_MAXREDIRS => 10,
-                    CURLOPT_CONNECTTIMEOUT => $max,
+                    CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT,
                     CURLOPT_TIMEOUT => $max,
                     CURLOPT_FOLLOWLOCATION => true,
                     CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_2TLS,
@@ -306,7 +326,7 @@ class JsonHelper {
         // Parameter may be a comma delimited array of ids
         // Returns a button with a link to show the JSON feed for the given event
         $this->setKey();
-        $target = $this->setUrl('group-event', 'ids=' . $id);
+        $target = $this->setUrl('group-event', 'ids=' . (INT) $id);
         $toolsHelper = new ToolsHelper;
 
         return$toolsHelper->imageButton('I', $target, true);

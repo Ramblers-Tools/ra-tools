@@ -5,13 +5,14 @@
  *
  * Emails each member whose Walks notifier preferences (#__ra_walk_notifiers) are due today
  * with the walks that match them. Intended to be run nightly, e.g.
- *   php cli/joomla.php ra-tools.walksnotify
+ *   php cli/joomla.php ra_tools:walksnotify
  * A member is due when notifications are switched on, their account is not blocked,
  * today is their chosen day (run_day) and nothing has been sent to them today.
  * 07/12/26 CB Created (in plg_cli_ra_houskeeping)
+ * 15/12/26 CB renamed ra_tools:walksnotify (was ra-tools.walksnotify); plugin renamed plg_ra_housekeeping
  */
 
-namespace Ramblers\Plugin\Console\Ra_houskeeping\CliCommand;
+namespace Ramblers\Plugin\Console\Ra_housekeeping\Command;
 
 \defined('_JEXEC') or die;
 
@@ -27,7 +28,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 final class WalksnotifyCommand extends AbstractCommand
 {
-    protected static $defaultName = 'ra-tools.walksnotify';
+    protected static $defaultName = 'ra_tools:walksnotify';
 
     protected function configure(): void
     {

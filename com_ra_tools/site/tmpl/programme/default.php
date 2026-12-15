@@ -20,6 +20,7 @@
  * 19/01/26 CB Changes to implement new radius selection
  * 20/11/26 CB show radius distance as miles
  * 22/01/26 CB extra_filter
+ * 15/12/26 CB group column for a list of groups ($this->group_type); Show as map / Show as list (issue #110)
  */
 // No direct access
 defined('_JEXEC') or die;
@@ -119,7 +120,7 @@ switch ($this->display_type) {
 if ($this->intro != '') {
     echo $this->intro . "<br>";
 }
-if ($group_type == "list") {
+if ($this->group_type == "list") {
     $display->displayGroup = true;
 }
 
@@ -129,6 +130,7 @@ $display->emailDisplayFormat = 2;      // don't show actual email addresses
 echo '<div class="table-responsive">' . PHP_EOL;
 $objFeed->Display($display);           // display walks information
 echo '</div>' . PHP_EOL;               // table-responsive
+echo $toolsHelper->displayTypeButton($this->display_type);
 
 if (($this->show_criteria == '2')
         OR (($this->show_criteria == '1') AND ($this->user->id > 0))) {
