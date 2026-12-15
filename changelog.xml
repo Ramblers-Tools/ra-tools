@@ -8,6 +8,10 @@
         <note>
             <item><![CDATA[The walk notifier command is renamed ra_tools:walksnotify, in line with the other Ramblers console commands. Cron jobs using ra-tools.walksnotify must be changed]]></item>
             <item><![CDATA[The housekeeping console plugin is renamed plg_ra_housekeeping (1.2.0); the old plg_cli_ra_houskeeping is removed when the package is updated, and the new one is enabled if the old one was]]></item>
+            <item><![CDATA[Walks programme, walks by day and walks matching your notifier preferences: a "Show as map" button below a simple list of walks, and "Show as list" below a map (completes issue #110)]]></item>
+            <item><![CDATA[Walks by day remembers the choice of list or map when another day is chosen]]></item>
+            <item><![CDATA[Only a simple list or a map can be chosen from a link; other displays (such as CSV or printed) are still set in the menu item]]></item>
+            <item><![CDATA[Walks for a list of groups now show the group of each walk; the walks programme no longer shows a diagnostic line, and walks by day no longer risk showing their introduction twice]]></item>
         </note>
     </changelog>
     <changelog>
