@@ -12,8 +12,8 @@
 
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
-use Joomla\CMS\Filesystem\File;
-use Joomla\CMS\Filesystem\Folder;
+use Joomla\Filesystem\File;
+use Joomla\Filesystem\Folder;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\Database\DatabaseInterface;
@@ -105,7 +105,11 @@ class Pkg_Ra_toolsInstallerScript {
     private function deleteFile($target) {
         $file = JPATH_ROOT . $target;
         if (file_exists($file)) {
-            File::delete($file);
+            try {
+                File::delete($file);
+            } catch (\Exception $e) {
+                // Reported below
+            }
             if (file_exists($file)) {
                 $this->message('File ' . $file . ' found, but unable to delete', 'warning');
             } else {
@@ -119,7 +123,11 @@ class Pkg_Ra_toolsInstallerScript {
     private function deleteFolder($target) {
         $folder = JPATH_ROOT . $target;
         if (file_exists($folder)) {
-            $deleted = Folder::delete($folder);
+            try {
+                $deleted = Folder::delete($folder);
+            } catch (\Exception $e) {
+                $deleted = false;
+            }
             if (!$deleted || file_exists($folder)) {
                 $this->message('Folder ' . $folder . ' found, but unable to delete', 'warning');
             } else {
@@ -325,7 +333,11 @@ class Pkg_Ra_toolsInstallerScript {
                     ->where($db->quoteName('extension_id') . ' = ' . (int) $old->extension_id))->execute();
             $folder = JPATH_PLUGINS . '/console/ra_houskeeping';
             if (is_dir($folder)) {
-                Folder::delete($folder);
+                try {
+                    Folder::delete($folder);
+                } catch (\Exception $e) {
+                    $this->message('Folder ' . $folder . ' found, but unable to delete', 'warning');
+                }
             }
             $this->message('Console plugin plg_cli_ra_houskeeping replaced by plg_ra_housekeeping'
                     . ((int) $old->enabled === 1 ? ' (enabled)' : ' (enable it under System > Plugins to use its commands)')

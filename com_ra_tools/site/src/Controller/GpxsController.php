@@ -24,7 +24,9 @@ class GpxsController extends BaseController
             foreach ($this->normaliseUploads(is_array($upload) ? $upload : []) as $file) {
                 try {
                     $filename = GpxFileHelper::upload($file);
-                    $this->app->enqueueMessage('Uploaded ' . $filename . '.', 'message');
+                    $original = trim((string) ($file['name'] ?? ''));
+                    $renamed = ($original !== '' && $original !== $filename) ? ' (renamed from ' . $original . ')' : '';
+                    $this->app->enqueueMessage(htmlspecialchars('Uploaded ' . $filename . $renamed . '.', ENT_QUOTES, 'UTF-8'), 'message');
                 } catch (\RuntimeException $exception) {
                     $name = trim((string) ($file['name'] ?? ''));
                     $prefix = $name !== '' ? $name . ': ' : '';

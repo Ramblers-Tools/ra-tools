@@ -14,26 +14,27 @@ defined('_JEXEC') or die;
 
 use Joomla\Utilities\ArrayHelper;
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\MVC\Model\DatabaseAwareTrait;
-use Joomla\Database\DatabaseDriver;
+use Joomla\Database\DatabaseAwareInterface;
+use Joomla\Database\DatabaseAwareTrait;
+use Joomla\Database\DatabaseInterface;
 
 /**
  * Ra_tools HTML Helper.
  *
  * @since  3.0.0
  */
-class RA_TOOLS
+class RA_TOOLS implements DatabaseAwareInterface
 {
 	use DatabaseAwareTrait;
 
 	/**
 	 * Public constructor.
 	 *
-	 * @param   DatabaseDriver  $db  The Joomla DB driver object for the site's database.
+	 * @param   DatabaseInterface  $db  The Joomla DB driver object for the site's database.
 	 */
-	public function __construct(DatabaseDriver $db)
+	public function __construct(DatabaseInterface $db)
 	{
-		$this->setDbo($db);
+		$this->setDatabase($db);
 	}
 
 	public function toggle($value = 0, $view='', $field='', $i='')

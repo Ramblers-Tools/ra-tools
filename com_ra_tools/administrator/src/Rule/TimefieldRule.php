@@ -6,18 +6,13 @@
  * <fieldset addruleprefix="Ramblers\Component\Ra_tools\Administrator\Rule">
  */
 
-namespace Joomla\CMS\Form\Rule;
+namespace Ramblers\Component\Ra_tools\Administrator\Rule;
 
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Form\FormRule;
-use Joomla\Database\DatabaseAwareInterface;
-use Joomla\Database\DatabaseAwareTrait;
-use Joomla\Database\ParameterType;
 use Joomla\Registry\Registry;
 
-class TimefieldRule extends FormRule implements DatabaseAwareInterface {
-
-    use DatabaseAwareTrait;
+class TimefieldRule extends FormRule {
 
     public function test(\SimpleXMLElement $element, $value, $group = null, Registry $input = null, Form $form = null) {
 

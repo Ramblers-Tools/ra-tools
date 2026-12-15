@@ -12,6 +12,11 @@
             <item><![CDATA[Walks by day remembers the choice of list or map when another day is chosen]]></item>
             <item><![CDATA[Only a simple list or a map can be chosen from a link; other displays (such as CSV or printed) are still set in the menu item]]></item>
             <item><![CDATA[Walks for a list of groups now show the group of each walk; the walks programme no longer shows a diagnostic line, and walks by day no longer risk showing their introduction twice]]></item>
+            <item><![CDATA[Joomla 6 compatibility: no longer uses the old database trait, the old file and folder classes or jimport; failed file deletions are reported instead of stopping an install]]></item>
+            <item><![CDATA[GPX upload renames a file whose name has characters that are not allowed (for example a comma) instead of refusing it, and says so]]></item>
+            <item><![CDATA[File upload saves a file under its cleaned name, as it says it will, and asks before replacing a file that already exists]]></item>
+            <item><![CDATA[Walks Manager feed: gives up after 15 seconds if the server cannot be reached, stops if there is no API key, and reports an invalid reply; the feed address (which contains the API key) is never shown]]></item>
+            <item><![CDATA[Removed the unused, broken Areagroup form rule; the Timefield rule can now be found by forms; debug output removed from the upload page; the remote clusters page shows why a fetch failed]]></item>
         </note>
     </changelog>
     <changelog>
