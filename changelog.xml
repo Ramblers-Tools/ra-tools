@@ -3,6 +3,18 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.6.3</version>
+        <date>2026-12-15</date>
+        <note>
+            <item><![CDATA[Walks programme, walks by day and walks matching your notifier preferences: a "Show as map" button below a simple list of walks, and "Show as list" below a map (completes issue #110)]]></item>
+            <item><![CDATA[Walks by day remembers the choice of list or map when another day is chosen]]></item>
+            <item><![CDATA[Only a simple list or a map can be chosen from a link; other displays (such as CSV or printed) are still set in the menu item]]></item>
+            <item><![CDATA[Walks for a list of groups now show the group of each walk; the walks programme no longer shows a diagnostic line, and walks by day no longer risk showing their introduction twice]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.6.1</version>
         <date>2026-12-15</date>
         <note>
