@@ -12,6 +12,7 @@
  * 14/11/26 RH removed unused getUrl, which would have printed the API key
  * 15/12/26 CB connect timeout of 15 seconds; getJson stops if there is no API key, error no longer refers to $url,
  *          and reports a reply that is not valid JSON or lacks summary / data
+ * 16/12/26 CB getRemoteData: timeout and whole-document options for the product scan, site id bound as an integer
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -22,6 +23,8 @@ use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Object\CMSObject;
 use Joomla\CMS\Uri\Uri;
+use Joomla\Database\DatabaseInterface;
+use Joomla\Database\ParameterType;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsTable;
 
@@ -156,21 +159,33 @@ class JsonHelper {
 
     /**
      * Execute a curl command to fetch API data
-     * @param int $api_site_id ID of the record in api_sites
+     * @param int $site_id ID of the record in api_sites
      * @param string $endpoint The required endpoint URL
-     * @return array Decoded response or error info
+     * @param int $timeout Seconds allowed for the whole request (the connection itself is allowed at most CONNECT_TIMEOUT)
+     * @param bool $fullDocument True to return the whole decoded JSON document, including meta,
+     *             instead of just the item or items in data
+     * @return mixed Decoded response, or false on failure (the reasons are in getMessages)
      */
-    public static function getRemoteData($site_id, $endpoint) {
+    public static function getRemoteData($site_id, $endpoint, int $timeout = 300, bool $fullDocument = false) {
         self::$messages = [];
         /*
           $site_id is the id of the record in api_sites
           $endpoint is the project_code/view_name (e.g. /api/index.php/v1/ra_events/events)
           Derived from EventsHelper/getRemoteEvents, but generalised
          */
-        $sql = 'SELECT * FROM #__ra_api_sites WHERE id=' . $site_id;
-        $toolsHelper = new ToolsHelper;
-        $site = $toolsHelper->getItem($sql);
-        $token = trim($site->token);
+        $site_id = (int) $site_id;
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $db->getQuery(true)
+                ->select('*')
+                ->from($db->quoteName('#__ra_api_sites'))
+                ->where($db->quoteName('id') . ' = :id')
+                ->bind(':id', $site_id, ParameterType::INTEGER);
+        $site = $db->setQuery($query)->loadObject();
+        if (!$site) {
+            self::$messages[] = 'API site ' . $site_id . ' not found';
+            return false;
+        }
+        $token = trim((string) $site->token);
 
         $url = $site->url . $endpoint;
         if (JDEBUG) {
@@ -180,9 +195,8 @@ class JsonHelper {
             self::$messages[] = $message;
             self::$messages[] = 'Authentication token is configured';
         }
-//      set up maximum time of 5 minutes
-        $max = 5 * 60;
-        set_time_limit($max);
+        $max = max(1, $timeout);
+        set_time_limit($max + 30);
 
 // HTTP request headers
         $headers = [
@@ -201,7 +215,7 @@ class JsonHelper {
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_ENCODING => 'utf-8',
                     CURLOPT_MAXREDIRS => 10,
-                    CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT,
+                    CURLOPT_CONNECTTIMEOUT => min(self::CONNECT_TIMEOUT, $max),
                     CURLOPT_TIMEOUT => $max,
                     CURLOPT_FOLLOWLOCATION => true,
                     CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_2TLS,
@@ -254,6 +268,10 @@ class JsonHelper {
             // You might want to log these messages or display them to the user
             // For now, just returning false as the operation failed.
             return false;
+        }
+
+        if ($fullDocument) {
+            return $details;
         }
 
         if (isset($details['data']['attributes'])) {

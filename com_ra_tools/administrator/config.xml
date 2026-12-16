@@ -7,6 +7,7 @@
   17/07/23 CB delete Group lat/long (can be taken from ra_groups
   24/07/23 CB correct name of fieldset
   14/11/26 RH added app_walks_page for the Ramblers Tools app
+  16/12/26 CB added catalogue_url (blank uses the default, so no manifest default is needed)
 -->
 <config>   
     <fieldset
@@ -66,6 +67,16 @@
             <option value="right">Right</option>
             <option value="left">Left</option>
         </field>    
+        <field name="catalogue_url"
+               type="url"
+               validate="url"
+               scheme="https"
+               filter="url"
+               label="Software catalogue"
+               description="Where the list of software available from ramblers.tools is read from, for the report Extensions and versions. Leave blank to use https://ramblers.tools/media/com_ra_develop/catalogue.json"
+               hint="https://ramblers.tools/media/com_ra_develop/catalogue.json"
+               default=""
+               class="input-xxlarge"/>
     </fieldset>
     <fieldset name="walks" label="Group Walks">
         <field 

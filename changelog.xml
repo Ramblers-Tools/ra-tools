@@ -3,6 +3,21 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.6.3</version>
+        <date>2026-12-16</date>
+        <note>
+            <item><![CDATA[Product scan: new API route GET v1/ra_tools/inventory (web services plugin 4.0.18). ramblers.tools sends the list of Ramblers extensions it tracks; the site replies with the version and enabled flag of each one installed, and its group code, website, Joomla, PHP and RA Tools versions. Read only, no personal data, at most 200 extensions per request]]></item>
+            <item><![CDATA[The route needs a Joomla API token, and the new RA Tools permission "Report installed extensions" (super users always have it)]]></item>
+            <item><![CDATA[Remote data from other sites: the time allowed can be set by the caller, the whole reply (including meta) can be returned, and a missing API site is reported]]></item>
+            <item><![CDATA[Product scan user: a new installation creates the user group "RA API scan" (API login and "Report installed extensions" only, no site or administrator login) and the user "ramblers.tools scan" with an API token. Existing sites run php cli/joomla.php ra_tools:scanuser (housekeeping plugin 1.3.0); running it again is safe, and --renew issues a new token]]></item>
+            <item><![CDATA[New admin view Product scan token (super users only, on the dashboard): the token to copy to ramblers.tools, with Copy and Issue a new token buttons, and a warning if a plugin the scan needs is disabled]]></item>
+            <item><![CDATA[Product scan token: new button Test the API, which calls this site's inventory endpoint with the scan token, exactly as ramblers.tools will, checks the answer against the database and explains any failure]]></item>
+            <item><![CDATA[System Reports, Extensions and versions (and the site menu item Show software versions): now lists every product and extension in the ramblers.tools software catalogue, whether each is installed and enabled, its version here and the latest release, and any other Ramblers extensions on the site. Replaces the fixed list. New option Software catalogue, normally left blank]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.6.2</version>
         <date>2026-12-15</date>
         <note>

@@ -14,24 +14,13 @@
  * 21/08/26 CB added plg_ra_eventscli and plg_ramblerwalks
  * 01/09/25 CB correct names for plugins
  * 03/09/25 CB use ToolsHelper
+ * 16/12/26 CB use the ramblers.tools catalogue (ExtensionsReport)
  */
 // No direct access
 \defined('_JEXEC') or die;
 
-use Joomla\CMS\Component\ComponentHelper;
-use Joomla\CMS\Factory;
-use Joomla\CMS\Helper\ContentHelper;
-use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
-use Ramblers\Component\Ra_tools\Site\Helpers\ToolsTable;
+use Ramblers\Component\Ra_tools\Site\Helpers\ExtensionsReport;
 
-// No direct access
-defined('_JEXEC') or die;
-
-$toolsHelper = new ToolsHelper;
-
-echo '<h2>' . $this->params->get('page_title') . '</h2>';
-echo $toolsHelper->showExtensions();
-if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
-
-}
-echo '<br>';
+echo '<h2>' . htmlspecialchars((string) $this->params->get('page_title'), ENT_QUOTES, 'UTF-8') . '</h2>';
+$report = new ExtensionsReport();
+echo $report->render();

@@ -1,0 +1,86 @@
+<?php
+
+/**
+ * The extension inventory for the product scan: GET /api/index.php/v1/ra_tools/inventory
+ *
+ * Called by ramblers.tools (RA Develop, ra_develop:productscan) with the Joomla API token of this
+ * site's scan user, and the list of extensions it wants to know about in filter[extensions].
+ * Replies with the version and enabled flag of each one that is installed, and this site's identity.
+ * Read only; no personal data. See product-scan-plan.md, sections 3.2 and 5.
+ *
+ * The route is not public, so Joomla has already refused a request without a valid token (401).
+ * The user must also have the RA Tools permission "Report installed extensions" (ra_tools.inventory),
+ * which super users always have.
+ *
+ * 16/12/26 CB Created
+ */
+
+namespace Ramblers\Component\Ra_tools\Api\Controller;
+
+defined('_JEXEC') or die;
+
+use InvalidArgumentException;
+use Joomla\CMS\Component\ComponentHelper;
+use Joomla\CMS\Factory;
+use Joomla\CMS\MVC\Controller\BaseController;
+use Joomla\CMS\Uri\Uri;
+use Joomla\Database\DatabaseInterface;
+use Ramblers\Component\Ra_tools\Site\Helpers\InventoryHelper;
+
+class InventoryController extends BaseController {
+
+    /** The ACL action the scan user's group is given (administrator/access.xml). */
+    public const ACTION = 'ra_tools.inventory';
+
+    public function report() {
+        $user = $this->app->getIdentity();
+        if (!$user || $user->guest) {
+            $this->send(401, InventoryHelper::error(401, 'Authentication required'));
+        }
+        if (!$user->authorise(self::ACTION, 'com_ra_tools')) {
+            $this->send(403, InventoryHelper::error(403, 'Not permitted to report installed extensions'));
+        }
+
+        $filter = $this->input->get('filter', [], 'array');
+        try {
+            $wanted = InventoryHelper::parseFilter((string) ($filter['extensions'] ?? ''));
+        } catch (InvalidArgumentException $e) {
+            $this->send(400, InventoryHelper::error(400, $e->getMessage()));
+        }
+
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        try {
+            $found = InventoryHelper::lookup($db, $wanted);
+            $raTools = InventoryHelper::installedVersion($db, 'package', 'pkg_ra_tools');
+            if ($raTools === '') {
+                $raTools = InventoryHelper::installedVersion($db, 'component', 'com_ra_tools');
+            }
+        } catch (\Throwable $e) {
+            // Never pass on the database message
+            $this->send(500, InventoryHelper::error(500, 'Unable to read the installed extensions'));
+        }
+
+        $params = ComponentHelper::getParams('com_ra_tools');
+        $website = rtrim(trim((string) $params->get('website', '')), '/');
+        $meta = [
+            'organisation_code' => strtoupper(trim((string) $params->get('default_group', ''))),
+            'website' => $website !== '' ? $website : rtrim(Uri::root(), '/'),
+            'joomla_version' => JVERSION,
+            'php_version' => PHP_VERSION,
+            'ra_tools_version' => $raTools,
+            'requested' => count($wanted),
+            'generated' => gmdate('Y-m-d\TH:i:sP'),
+        ];
+
+        $this->send(200, InventoryHelper::document($found, $meta));
+    }
+
+    private function send(int $status, array $body) {
+        $this->app->setHeader('Status', (string) $status, true);
+        $this->app->setHeader('Content-Type', 'application/vnd.api+json; charset=utf-8', true);
+        $this->app->setHeader('Cache-Control', 'no-store', true);
+        $this->app->sendHeaders();
+        echo json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $this->app->close();
+    }
+}

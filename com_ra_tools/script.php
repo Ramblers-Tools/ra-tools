@@ -7,6 +7,7 @@
  * 15/09/25 CB version 3.4.0 - add title to ra_api_sites
  * 17/10/25 CB message if unable to delete file/folder
  * 03/11/25 CB use built in function to delete files and folders (3.4.5)
+ * 16/12/26 CB on install, set up the API user for the product scan (4.6.3)
  * 21/01/26 CB 3.5.1 correct ra_emails addressee_email
  * 17/06/26 CB api_sites: sub_system -> varchar(12)
  * 19/07/26 CB api_sites: sub_system -> varchar(20) (12 truncated existing data on upgrade)
@@ -252,6 +253,9 @@ class Com_Ra_toolsInstallerScript {
         }
 
         $this->message('com_ra_tools is now at ' . ($installedVersion ?? 'not recorded') . '.');
+        if ($type == 'install') {
+            $this->setUpScanUser();
+        }
         if ($this->reconfigure_message == true) {
             $this->message('Version was originally ' . $this->current_version
                     . '; version ' . self::VERSION_REQUIRING_NO_PROCESSING
@@ -259,6 +263,32 @@ class Com_Ra_toolsInstallerScript {
             $this->red('Please review and update the configuration settings for com_ra_tools.');
         }
         return true;
+    }
+
+    /**
+     * Creates the API user that ramblers.tools uses for the product scan. Existing sites run
+     * php cli/joomla.php ra_tools:scanuser instead. A failure is reported but does not stop the install.
+     */
+    private function setUpScanUser(): void {
+        $helperClass = 'Ramblers\\Component\\Ra_tools\\Administrator\\Helpers\\ScanUserHelper';
+        if (!class_exists($helperClass)) {
+            // The component's namespace may not be registered yet during its own install
+            $file = JPATH_ADMINISTRATOR . '/components/com_ra_tools/src/Helpers/ScanUserHelper.php';
+            if (!is_file($file)) {
+                return;
+            }
+            require_once $file;
+        }
+        try {
+            $helper = new $helperClass();
+            $helper->ensure();
+            foreach ($helper->getMessages() as $message) {
+                $this->message('Product scan: ' . $message);
+            }
+        } catch (\Throwable $e) {
+            Factory::getApplication()->enqueueMessage('Product scan user not set up (' . $e->getMessage()
+                    . '). Run php cli/joomla.php ra_tools:scanuser later', 'warning');
+        }
     }
 
     public function preflight($type, $parent): bool {
