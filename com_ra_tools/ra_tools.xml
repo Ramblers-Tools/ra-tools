@@ -8,7 +8,7 @@
     <author>Ramblers Tools</author>
     <authorEmail>support@ramblers.tools</authorEmail>
     <authorUrl>https://ramblers.tools</authorUrl>
-    <version>4.6.2</version>
+    <version>4.6.3</version>
     <description>Admin tools and member utilities for Ramblers groups</description>
     <changelogurl>https://raw.githubusercontent.com/Ramblers-Tools/ra-tools/main/changelog.xml</changelogurl>
     <updateservers>
@@ -62,10 +62,11 @@
         <filename>walksfinder.png</filename>            
     </media>
     <api>
-        <!-- Only the walks feed for the Ramblers Tools app. The clusters API in api/src is not
-             installed yet: its controller skips the permission check. -->
+        <!-- Only the walks feed for the Ramblers Tools app and the extension inventory for the product
+             scan. The clusters API in api/src is not installed yet: its controller skips the permission check. -->
         <files folder="api">
             <filename>src/Controller/WalksController.php</filename>
+            <filename>src/Controller/InventoryController.php</filename>
         </files>
     </api>
     <languages folder="site/languages">     

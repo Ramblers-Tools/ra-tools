@@ -47,7 +47,11 @@ JOIN #__ra_extension_types t ON t.id = e.extension_type_id
 WHERE e.state = 1 AND p.state = 1 AND p.public_repo = 1
 ```
 
-Each product's **main extension** is its package if it has one, otherwise its single component. When the master builds the list, it checks that every product has exactly one main extension: one package row, or no package and exactly one component row. A product that breaks this rule is left out of the scan and logged as `product_misconfigured`, so a data entry mistake can't produce a wrong version.
+**`product_id` is the only link between a product and its extensions.** Every extension the product owns has a row in `ra_extensions` with that `product_id`, whether or not it is installed through a package. A package is just another of those rows, with the type Package. There is no `package_id` column, and nothing records which extensions a package contains: the scan doesn't need to know.
+
+The package row is there for one reason: it gives the product's version. A component's version is not the release version (when only the package changes, the package moves on, to 4.6.1 say, while the component stays at 4.6.0), and plugins and modules have numbers of their own. The package version is the one that matches the GitHub release.
+
+So each product has one **main extension**, which supplies its version and decides whether it counts as installed on a site: its package if it has one, otherwise its single component. When the master builds the list, it checks that every product has exactly one main extension: one package row, or no package and exactly one component row. A product that breaks this rule is left out of the scan and logged as `product_misconfigured`, so a data entry mistake can't produce a wrong version.
 
 Setting a product to unpublished, or `public_repo = 0`, takes it out of the scan. Adding an extension to a product means adding a row to `ra_extensions`. No code changes are needed, on the master or on the sites.
 
@@ -55,7 +59,7 @@ Setting a product to unpublished, or `public_repo = 0`, takes it out of the scan
 
 ### 3.2 Remote endpoint, in ra-tools
 
-ra-tools gets a new token-protected route, `GET /api/index.php/v1/ra_tools/inventory`, registered in `plg_webservices_ra_tools` next to the existing `walks` and `clusters` routes. Behind it are an `InventoryController`, `InventoryModel` and a JSON:API view in `com_ra_tools/api`.
+ra-tools gets a new token-protected route, `GET /api/index.php/v1/ra_tools/inventory`, registered in `plg_webservices_ra_tools` next to the existing `walks` and `clusters` routes. Behind it is `InventoryController` in `com_ra_tools/api`, built like the existing walks feed. The parsing, lookup and formatting are in `InventoryHelper` (site helpers), so that `tests/InventoryHelperTest.php` can check them without Joomla. The caller needs the RA Tools permission "Report installed extensions" (`ra_tools.inventory`).
 
 The master passes the list in the request, using Joomla's filter convention, for example (wrapped here for readability; it is one line):
 

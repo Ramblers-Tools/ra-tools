@@ -3,6 +3,17 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.6.3</version>
+        <date>2026-12-16</date>
+        <note>
+            <item><![CDATA[Product scan: new API route GET v1/ra_tools/inventory (web services plugin 4.0.18). ramblers.tools sends the list of Ramblers extensions it tracks; the site replies with the version and enabled flag of each one installed, and its group code, website, Joomla, PHP and RA Tools versions. Read only, no personal data, at most 200 extensions per request]]></item>
+            <item><![CDATA[The route needs a Joomla API token, and the new RA Tools permission "Report installed extensions" (super users always have it)]]></item>
+            <item><![CDATA[Remote data from other sites: the time allowed can be set by the caller, the whole reply (including meta) can be returned, and a missing API site is reported]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.6.2</version>
         <date>2026-12-15</date>
         <note>
