@@ -1,6 +1,6 @@
 # Product scan: design and project plan
 
-*RA Tools / RA Develop · Revision 6, 16 December 2026: product_id is the only link between a product and its extensions (section 3.1); the ra-tools inventory endpoint is built (section 3.2)*
+*RA Tools / RA Develop · Revision 7, 16 December 2026: product_id is the only link between a product and its extensions (section 3.1); the ra-tools inventory endpoint and scan user are built (sections 3.2 and 3.3); the public software catalogue, the report Extensions and versions and the API self-test (section 3.7)*
 
 **Summary:** A nightly cron job on ramblers.tools sends each of the ~15 remote sites the list of extensions it tracks. The list comes from `ra_extensions` and covers active extensions of active products with a public repository. Each site replies with the version it has installed of each one, and the master replaces that site's rows in `ra_product_usage`. A product's version is the version of its package or, if it has none, of its single component. The remote side is one new read-only API endpoint in **ra-tools**, which every site already has. ra-tools also creates the API user the master needs. The master side is a console command in **RA Develop**, built the same way as `ra_events:eventscopy`. Manual editing of product usage will be deprecated.
 
@@ -145,6 +145,8 @@ The endpoint is called with the token of a dedicated API user on each site.
 
 The user creation, group, ACL and token code goes in one helper, used by both the install script and the console command.
 
+*As built (4.6.3):* the helper is `ScanUserHelper` (administrator helpers). The group sits under Public, so its user can't log in to the site or the administrator; it gets `core.login.api` at site level and `ra_tools.inventory` on RA Tools. Joomla only accepts tokens from groups listed in the "User - Joomla API Token" plugin's allowed groups, which by default is Super Users only, so the helper adds the scan group to that list. The view and the command warn if that plugin, "API Authentication - Token" or "Web Services - RA Tools" is disabled. The command prints the token only with `--show-token`. `tests/ScanUserHelperSiteTest.php` checks all of this against a development site inside a rolled-back transaction.
+
 ### 3.4 Scanner, in RA Develop on ramblers.tools
 
 A new console plugin in ra-develop adds the command `ra_develop:productscan`, modelled on `EventscopyCommand`. The scan frequency is deferred (decision 5). Nightly is the working assumption, for example:
@@ -174,6 +176,45 @@ The scanner needs three changes. `getRemoteData` gets a timeout argument, becaus
 - **Product usage matrix.** The matrix is built from the active, public products in `ra_products` rather than the hard-coded list. It shows the installed version instead of "Y". A version is highlighted when it's behind the latest GitHub release (from `DevelopHelper::getLatest`, cached daily). A row turns grey when its site hasn't been scanned successfully for 7 days. Clicking a cell lists that product's extensions on that site.
 - **Scan log.** The latest scan for each site, with status, Joomla and PHP versions, and a "Scan now" button.
 - **Manual editing is retired.** The Product usage edit screens become read-only and are then removed.
+
+### 3.7 Software catalogue, and the report Extensions and versions
+
+Every site can see the complete list of software that ramblers.tools makes publicly available. The System Report "Extensions and versions", and the site menu item "Show software versions", list each product and its extensions. For each one they show whether it's installed, whether it's enabled, the version installed and the latest release. They replace the old report, which used a fixed list of 20 extensions.
+
+**The catalogue.** It's a JSON file that RA Develop publishes on ramblers.tools, at `https://ramblers.tools/media/com_ra_develop/catalogue.json`. A site can read it from somewhere else by setting the RA Tools option "Software catalogue". The file holds the same products and extensions as the scan list in section 3.1, plus each product's latest GitHub release. It's a static file rather than an API, so RA Develop still has no API of its own (section 5). All its contents are public anyway.
+
+```json
+{"meta": {"format": 1, "generated": "2026-12-16T12:00:00Z", "source": "https://ramblers.tools"},
+ "data": [{"type": "products", "id": "ra-tools",
+           "attributes": {"name": "RA Tools", "repository": "ra-tools",
+                          "url": "https://github.com/Ramblers-Tools/ra-tools",
+                          "latest_version": "4.6.0", "latest_published": "2026-12-15",
+                          "extensions": [{"id": "package:pkg_ra_tools", "name": "RA Tools package", "main": true},
+                                         {"id": "plugin.webservices:ra_tools", "name": "Web Services - RA Tools"}]}}]}
+```
+
+- **Extension ids** are those of the inventory endpoint: `type[.folder]:element`. Each product has exactly one `main` extension.
+- **Problems.** A product with a problem is left out and named in the report, so one bad entry doesn't hide the rest. Problems include no main extension, an id the endpoint would refuse, or a duplicate. A different `format` is refused as a whole.
+- **Limit.** At most 200 extensions in all: the endpoint's limit.
+
+*As built (4.6.3):*
+
+- **Code.** `CatalogueHelper` (site helpers) reads and checks the catalogue, compares versions and builds the rows. `ExtensionsReport` renders the report.
+- **Reading the catalogue.** A copy is cached for a day; "Read it again" fetches it at once. A site whose cache can't be written simply reads the catalogue each time. If the catalogue can't be read, the report says why and still lists the Ramblers extensions found on the site.
+- **Below the products,** the report lists installed Ramblers extensions that the catalogue doesn't, such as private, retired or uncatalogued ones.
+- **Shared code with the endpoint.** The extensions are looked up with `InventoryHelper::lookup`, the same code the endpoint uses. So the report shows what a scan of the site will record, and missing or wrong `ra_extensions` rows show up before any scan is run.
+- **Products installed without their package.** A product whose package isn't installed, but whose component is, counts as installed at the component's version. The report marks it "Installed without its package". Older sites installed components on their own, before packages existed.
+- **Version comparison.** It uses `version_compare` and ignores a leading "v" or "CVS: ". A version that can't be read isn't marked either way. A version newer than the latest release, such as a beta, is shown as "Newer than the latest release".
+- **The first copy** of the catalogue is in ra-tools at `docs/catalogue.json`. It was written by hand from the package manifests and the GitHub releases, and covers the eight public products: RA Tools, Events, MailMan, Members, Delivery, Setup, SSO and Treasurer. It's to be uploaded to the address above until RA Develop generates the file. `tests/CatalogueHelperTest.php` checks it.
+
+**API self-test.** The Product scan token view has a "Test the API" button. It calls the site's own `GET /api/index.php/v1/ra_tools/inventory` with the scan user's token, exactly as ramblers.tools will. It asks about the extensions in the catalogue, or RA Tools' own if the catalogue can't be read, and checks the reply against the database.
+
+- **Failures** are explained: no connection, 404 (route or web services plugin), 401 (token, plugins, allowed groups), 403 (permissions), a reply that isn't JSON:API, or an answer that doesn't match the database.
+- **Purpose.** It proves each site's route, plugins, token and permission before the token is given to the master.
+- **Caveat.** Some hosts don't let a site call itself, so a connection failure there is not conclusive. The message says so.
+- **Code.** `ApiSelfTestHelper` (administrator helpers); `tests/ApiSelfTestHelperTest.php` checks how it reads each kind of reply.
+
+**RA Develop's part (Phase 4).** The scan command writes the catalogue to `media/com_ra_develop/catalogue.json` after building the scan list. It uses the same query, the main extensions it has already found, and the latest releases from `DevelopHelper::getLatest`. Writing it on every run keeps it as up to date as the scan.
 
 ## 4. Data model
 
@@ -207,9 +248,9 @@ ra-tools has to be released and installed on each site before that site can be s
 | 0 · Prerequisites | ra-develop | *Done in 2.0.4:* the `public_repo` column with its update path, and the seed corrections for RA Setup and ra-tweaks. *Still to do:* correct `product_id` on the `ra_extensions` seed rows, check `public_repo = 0` is set for private repositories on ramblers.tools, and make `ProductusageModel` read its list from `ra_products`. | S | None |
 | 1 · Data model | ra-develop | Add the SQL update file covering `public_repo`, the `ra_extension_types` mapping columns, the Package type, the usage columns, `ra_product_usage_extensions` and `ra_product_scans`. Fill in `ra_extensions` for every in-scope product, including packages and plugins, so that each has one package or a single component. Update the Table and Form classes. | S | 0 |
 | 2 · Remote endpoint | ra-tools | Build `InventoryController`, `InventoryModel`, the JSON:API view and the route. Filter by the requested list. Add the ACL check and tests. Make the JsonHelper changes. | M | None |
-| 3 · Scan user | ra-tools | Write the shared helper that creates the group, user and token. Call it from the `script.php` install step. Add the `ra_tools:scanuser` console command and the "Product scan token" admin view. Release Phases 2 and 3 together in `pkg_ra_tools`. | M | None |
-| 4 · Scanner and screens | ra-develop | Build the console plugin and `ra_develop:productscan`: scan list query with the main-extension check, validation, replacing in-scope rows, scan log, `--site` option and exit codes. Show versions in the matrix, add the extension detail and scan log views, and retire manual editing. | M–L | 1, 2 |
-| 5 · Rollout | Sites | Pilot on ramblers.tools itself and two remote sites. Then for each site: update ra-tools, run `ra_tools:scanuser` (new installations get the user automatically), check `default_group`, and paste the token into the master's `ra_api_sites`. A site on a subdomain, such as test.ramblers.tools, needs its own valid HTTPS certificate. Add the cron job once the schedule is decided. | S per site | 2, 3, 4 |
+| 3 · Scan user | ra-tools | Write the shared helper that creates the group, user and token. Call it from the `script.php` install step. Add the `ra_tools:scanuser` console command and the "Product scan token" admin view. *Added:* the report Extensions and versions from the software catalogue, and the API self-test (section 3.7). Release Phases 2 and 3 together in `pkg_ra_tools`. | M | None |
+| 4 · Scanner and screens | ra-develop | Build the console plugin and `ra_develop:productscan`: scan list query with the main-extension check, validation, replacing in-scope rows, scan log, `--site` option and exit codes. Write the software catalogue (section 3.7) on each run. Show versions in the matrix, add the extension detail and scan log views, and retire manual editing. | M–L | 1, 2 |
+| 5 · Rollout | Sites | Upload `docs/catalogue.json` to ramblers.tools, unless Phase 4 already writes it. Pilot on ramblers.tools itself and two remote sites. Then for each site: update ra-tools, run `ra_tools:scanuser` (new installations get the user automatically), check `default_group`, use "Test the API", and paste the token into the master's `ra_api_sites`. A site on a subdomain, such as test.ramblers.tools, needs its own valid HTTPS certificate. Add the cron job once the schedule is decided. | S per site | 2, 3, 4 |
 | 6 · Hardening | ra-develop | Document operation, token rotation and how to add a product to the scan. | S | 4 |
 
 *S is a day or two, M is roughly a week. These are rough sizes for review, not commitments.*
@@ -238,6 +279,8 @@ ra-tools has to be released and installed on each site before that site can be s
 ## 8. Still open
 
 1. **Scan frequency** (decision 5, deferred). Nightly is the working assumption.
+2. **Products installed without their package.** The report counts a product as installed when its component is there but its package isn't (section 3.7). Step 7 of the scanner (section 3.4) says such a product isn't installed. The two should agree. The recommendation is that the scanner does the same as the report, recording the component's version and marking the row.
+3. **RA Tweaks and RA Walks Notifier.** Their GitHub repositories (`ra_tweaks`, `ra_walks_notifier`) are public, but the seed has `public_repo = 0` and repository names `ra-tweaks` and `ra-walks`. Decide whether they are in scope. If they are, correct the names and `public_repo`, and add them to the catalogue.
 
 ---
 

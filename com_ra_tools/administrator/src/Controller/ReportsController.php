@@ -11,6 +11,7 @@
  * 28/11/26 CB MailMan purge/delete buttons use buildTaskButton (POST with token)
  * 30/11/26 CB showUsersMultipleProfiles lists every profile of each user, marking placeholders
  * 30/11/26 CB duplicateName: remove extra quotes around quoted values, so the records are listed
+ * 16/12/26 CB showExtensions uses the ramblers.tools catalogue (ExtensionsReport)
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Controller;
@@ -24,6 +25,7 @@ use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use Joomla\CMS\Uri\Uri;
+use Ramblers\Component\Ra_tools\Site\Helpers\ExtensionsReport;
 use Ramblers\Component\Ra_tools\Site\Helpers\JsonHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\SchemaHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHtml;
@@ -739,9 +741,11 @@ echo $sql . '<br>';
     }
 
     function showExtensions() {
-        ToolBarHelper::title($this->prefix . 'Extensions and Modules %ra%');
+        ToolBarHelper::title($this->prefix . 'Extensions and versions');
         echo $this->breadcrumbs;
-        echo $this->toolsHelper->showExtensions();
+        $report = new ExtensionsReport();
+        echo $report->render($this->objApp->input->getInt('refresh', 0) === 1,
+                Route::_('index.php?option=com_ra_tools&task=reports.showExtensions&refresh=1'));
 
         $back = "administrator/index.php?option=com_ra_tools&view=reports";
         echo $this->toolsHelper->backButton($back);

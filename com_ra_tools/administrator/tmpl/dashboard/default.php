@@ -46,6 +46,7 @@ $sysToolsItems = [];
 if ($toolsHelper->isSuperuser()) { // (SUPERUSER ONLY)
     $sysToolsItems[] = ['label' => 'Standard Articles', 'url' => 'index.php?option=com_ra_tools&view=standardarticles'];
     $sysToolsItems[] = ['label' => 'API sites', 'url' => 'index.php?option=com_ra_tools&view=apisites'];
+    $sysToolsItems[] = ['label' => 'Product scan token', 'url' => 'index.php?option=com_ra_tools&view=scantoken'];
     $sysToolsItems[] = ['label' => 'Update Access permissions', 'url' => 'index.php?option=com_ra_tools&view=access_permissions'];
     $sysToolsItems[] = ['label' => 'Access Configuration Wizard', 'url' => 'index.php?option=com_ra_tools&task=system.AccessWizard'];
     if ((ComponentHelper::isEnabled('com_ra_events', true)) 

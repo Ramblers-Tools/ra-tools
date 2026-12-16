@@ -36,6 +36,7 @@
  * 07/12/26 CB sendEmail uses RA Delivery only if it is enabled and configured, otherwise the Joomla mailer
  * 09/12/26 CB checkUsergroup rewritten: public, returns the group id, finds Public by parent_id, optionally adds to Special
  * 15/12/26 CB displayTypeOverride and displayTypeButton: switch walks between list and map (issue #110)
+ * 16/12/26 CB showExtensions removed: replaced by ExtensionsReport, which reads the ramblers.tools catalogue
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -2192,61 +2193,6 @@ class ToolsHelper {
                 echo count($rows) . ' Events<br>';
             }
         }
-    }
-
-    public function showExtensions() {
-        $this->toolsTable->add_header('Type,Name,Element,Enabled,Version,DB version,id');
-        $extensions = array(
-            'tpl_hydrogen_ramblers',
-            'com_hy_schema',
-            'com_ra_decode',
-            'com_ra_events',
-            'com_ra_mailman',
-            'com_ra_paths',
-            'com_ra_tools',
-            'com_ra_walks',
-            'com_ra_wf',
-            'mod_ra_calendar_download',
-            'mod_ra_events',
-            'mod_ra_paths',
-            'mod_ra_walks',
-            'mod_rafooter',
-            'mod_raheader',
-            'ra_events',
-            'ra_eventscli',
-            'ra_mailman',
-            'ramblers',
-            'ramblerswalks',
-        );
-        $sql = 'SELECT e.extension_id, e.name, e.type, e.element, e.enabled, ';
-        $sql .= 'e.manifest_cache, s.version_id ';
-        $sql .= 'FROM #__extensions as e ';
-        $sql .= 'LEFT JOIN #__schemas AS s ON s.extension_id = e.extension_id ';
-        $sql .= 'WHERE element="';
-        foreach ($extensions as $extension) {
-//    echo '<h3>' . $extension . '</h3>';
-//    echo $sql . $extension . '"';
-            $rows = $this->getRows($sql . $extension . '"');
-            if (!is_null($rows)) {
-                foreach ($rows as $row) {
-                    $cache = $row->manifest_cache;
-                    $pos = strpos($cache, 'version');
-                    $temp = substr($cache, $pos + 10);
-                    $pos = strpos($temp, '"');
-                    $this->toolsTable->add_item($row->type);
-                    $this->toolsTable->add_item($row->name);
-                    $this->toolsTable->add_item($row->element);
-                    $this->toolsTable->add_item($row->enabled);
-                    $this->toolsTable->add_item(substr($temp, 0, $pos));
-                    $this->toolsTable->add_item($row->version_id);
-                    $this->toolsTable->add_item($row->extension_id);
-                    $this->toolsTable->generate_line();
-                }
-            }
-        }
-
-
-        $this->toolsTable->generate_table();
     }
 
     private function showLists($id) {
