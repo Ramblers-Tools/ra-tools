@@ -58,8 +58,9 @@ $error401 = ApiSelfTestHelper::interpret(401, '', json_encode(InventoryHelper::e
 check(!$error401['ok'] && $error401['details'][0] === 'The API replied: Forbidden', "the API's own error title comes first");
 check(str_contains(implode(' ', $error401['details']), 'allowed user groups'), 'a refused token points to the allowed groups');
 
-check(str_contains(implode(' ', ApiSelfTestHelper::interpret(403, '', '', $local)['details']), 'Report installed extensions'),
-        'a 403 points to the permission');
+$details403 = implode(' ', ApiSelfTestHelper::interpret(403, '', '', $local)['details']);
+check(str_contains($details403, 'Report installed extensions') && str_contains($details403, 'Access Web Services'),
+        'a 403 points to both RA Tools permissions');
 check(str_contains(implode(' ', ApiSelfTestHelper::interpret(404, '', '<html>', $local)['details']), 'Web Services - RA Tools'),
         'a 404 points to the web services plugin');
 check(ApiSelfTestHelper::interpret(500, '', '', $local)['summary'] === 'The API replied with HTTP 500', 'any other status is given');

@@ -15,6 +15,7 @@
  * interpret() is kept apart from Joomla so that tests/ApiSelfTestHelperTest.php can check it.
  *
  * 16/12/26 CB Created
+ * 17/12/26 CB a 403 also points to "Access Web Services", which Joomla 5.4.11 and later require
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Helpers;
@@ -122,7 +123,8 @@ final class ApiSelfTestHelper {
         }
         if ($status === 403) {
             return $fail('The scan user is not allowed to use the endpoint (HTTP 403)', [
-                'Check that the group "' . ScanUserHelper::GROUP_TITLE . '" has "Report installed extensions" in the RA Tools permissions, and API login in the Global Configuration permissions.',
+                'Check that the group "' . ScanUserHelper::GROUP_TITLE . '" has "Access Web Services" and "Report installed extensions" in the RA Tools permissions, and API login in the Global Configuration permissions.',
+                'Joomla 5.4.11 and later refuse an API route that needs a token unless the user has "Access Web Services" on that component.',
                 'Use "Set up the scan user" to put them right.',
             ]);
         }

@@ -147,6 +147,8 @@ The user creation, group, ACL and token code goes in one helper, used by both th
 
 *As built (4.6.3):* the helper is `ScanUserHelper` (administrator helpers). The group sits under Public, so its user can't log in to the site or the administrator; it gets `core.login.api` at site level and `ra_tools.inventory` on RA Tools. Joomla only accepts tokens from groups listed in the "User - Joomla API Token" plugin's allowed groups, which by default is Super Users only, so the helper adds the scan group to that list. The view and the command warn if that plugin, "API Authentication - Token" or "Web Services - RA Tools" is disabled. The command prints the token only with `--show-token`. `tests/ScanUserHelperSiteTest.php` checks all of this against a development site inside a rolled-back transaction.
 
+*Found in the first live test (NS03, 4.6.3):* Joomla 5.4.11 and later also refuse any API route that needs a token, with HTTP 403 "Access Denied", unless the user has "Access Web Services" (`core.api`) on the route's component. From the next release, the helper also gives the scan group `core.api` on RA Tools only, never site-wide: site-wide it would open the users and content APIs too. `access.xml` now lists the action, so it can be seen and set in the RA Tools permissions. Sites already set up need "Set up the scan user" once more after updating.
+
 ### 3.4 Scanner, in RA Develop on ramblers.tools
 
 A new console plugin in ra-develop adds the command `ra_develop:productscan`, modelled on `EventscopyCommand`. The scan frequency is deferred (decision 5). Nightly is the working assumption, for example:

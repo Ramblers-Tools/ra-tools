@@ -5,7 +5,8 @@
  *
  * ensure() makes sure that, on this site:
  *   - the user group "RA API scan" exists, under Public, so its members can't log in to the site or the administrator
- *   - the group has API login (core.login.api) and the RA Tools permission "Report installed extensions"
+ *   - the group has API login (core.login.api), and on RA Tools "Access Web Services" (core.api, which Joomla
+ *     5.4.11 and later require for any API route that needs a token) and "Report installed extensions"
  *     (ra_tools.inventory), and nothing else
  *   - the group is allowed API tokens by the "User - Joomla API Token" plugin (which by default only allows Super Users)
  *   - the user "ramblers.tools scan" exists, is only in that group, and has an enabled API token
@@ -19,6 +20,7 @@
  * Used by com_ra_tools/script.php, plg_ra_housekeeping ScanuserCommand and the admin view Scantoken.
  *
  * 16/12/26 CB Created
+ * 17/12/26 CB also give core.api on RA Tools: Joomla 5.4.11 refuses token routes without it (HTTP 403 Access Denied)
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Helpers;
@@ -73,6 +75,7 @@ final class ScanUserHelper {
         $this->messages = [];
         $groupId = $this->ensureGroup();
         $this->ensureRule('root.1', 'core.login.api', $groupId);
+        $this->ensureRule('com_ra_tools', 'core.api', $groupId);
         $this->ensureRule('com_ra_tools', self::ACTION, $groupId);
         $this->ensureTokenGroupAllowed($groupId);
         $userId = $this->ensureUser($groupId);
