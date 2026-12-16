@@ -41,6 +41,8 @@ try {
     ok(($root['core.login.api'][$gid] ?? 0) == 1, 'core.login.api given at root');
     $comp = json_decode($db->setQuery("SELECT rules FROM #__assets WHERE name='com_ra_tools'")->loadResult(), true);
     ok(($comp['ra_tools.inventory'][$gid] ?? 0) == 1, 'ra_tools.inventory given on com_ra_tools');
+    ok(($comp['core.api'][$gid] ?? 0) == 1, 'core.api given on com_ra_tools (Joomla 5.4.11 checks it for token routes)');
+    ok(!isset($root['core.api'][$gid]), 'core.api not given site-wide');
     $params = json_decode($db->setQuery("SELECT params FROM #__extensions WHERE type='plugin' AND folder='user' AND element='token'")->loadResult(), true);
     ok(in_array((string) $gid, array_map('strval', (array) ($params['allowedUserGroups'] ?? [])), true), 'group allowed tokens by plg_user_token');
 
@@ -51,6 +53,8 @@ try {
     ok(!$user->authorise('core.login.site'), 'user may not log in to the site');
     ok(!$user->authorise('core.login.admin'), 'user may not log in to the administrator');
     ok($user->authorise('ra_tools.inventory', 'com_ra_tools'), 'user has ra_tools.inventory');
+    ok($user->authorise('core.api', 'com_ra_tools'), 'user may use the RA Tools API');
+    ok(!$user->authorise('core.api', 'com_users') && !$user->authorise('core.api', 'com_content'), 'user may not use the users or content APIs');
     ok(!$user->authorise('core.manage', 'com_ra_tools'), 'user cannot manage RA Tools');
 
     // Token, checked the way plg_api-authentication_token checks it
