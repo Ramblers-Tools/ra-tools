@@ -9,6 +9,8 @@
  * Replaces ToolsHelper::showExtensions, which used a fixed list of extensions.
  *
  * 16/12/26 CB Created
+ * 17/12/26 Claude one table: products in alphabetical order, each followed by its extensions in alphabetical order,
+ *          then the other Ramblers extensions on this site as the last group
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -49,6 +51,7 @@ final class ExtensionsReport {
     public function render(bool $refresh = false, string $refreshUrl = ''): string {
         $html = '';
         $catalogueIds = [];
+        $rows = [];
         try {
             $catalogue = CatalogueHelper::load($refresh);
             $wanted = CatalogueHelper::wanted($catalogue);
@@ -58,7 +61,6 @@ final class ExtensionsReport {
             foreach ($catalogue['problems'] as $problem) {
                 $html .= '<div class="alert alert-warning">Left out of the catalogue: ' . self::esc($problem) . '</div>';
             }
-            $html .= $this->renderProducts($rows);
         } catch (RuntimeException $e) {
             $html .= '<div class="alert alert-danger">' . self::esc($e->getMessage()) . '</div>';
             if ($refreshUrl !== '') {
@@ -67,12 +69,8 @@ final class ExtensionsReport {
         }
 
         $others = $this->others($catalogueIds);
-        if (count($others) > 0) {
-            $html .= '<h3 class="mt-4">' . (count($catalogueIds) > 0 ? 'Other Ramblers extensions on this site' : 'Ramblers extensions on this site') . '</h3>';
-            if (count($catalogueIds) > 0) {
-                $html .= '<p>These are installed here but not listed in the catalogue: they may be private, retired or not yet catalogued.</p>';
-            }
-            $html .= $this->renderOthers($others);
+        if (count($rows) > 0 || count($others) > 0) {
+            $html .= $this->renderTable($rows, $others, count($catalogueIds) > 0);
         }
 
         return $html;
@@ -90,9 +88,17 @@ final class ExtensionsReport {
         return $html . '</p>';
     }
 
-    private function renderProducts(array $rows): string {
-        $installed = count(array_filter($rows, fn($row) => $row['installed']));
-        $html = '<p>' . count($rows) . ' products, ' . $installed . ' installed on this site.</p>';
+    /**
+     * One table: each product, in alphabetical order, as a heading row followed by its extensions in alphabetical
+     * order; then the installed Ramblers extensions that the catalogue doesn't list.
+     */
+    private function renderTable(array $rows, array $others, bool $haveCatalogue): string {
+        $html = '';
+        if (count($rows) > 0) {
+            $installed = count(array_filter($rows, fn($row) => $row['installed']));
+            $html .= '<p>' . count($rows) . ' products, ' . $installed . ' installed on this site.</p>';
+        }
+        usort($rows, fn($a, $b) => strnatcasecmp($a['name'], $b['name']));
         $html .= '<table class="table table-sm table-bordered w-auto"><thead><tr>'
                 . '<th>Product / extension</th><th>Type</th><th>Installed</th><th>Enabled</th>'
                 . '<th>Version here</th><th>Latest release</th><th>DB schema</th><th>Status</th>'
@@ -116,7 +122,9 @@ final class ExtensionsReport {
             }
             $html .= '<tr class="table-active"><th colspan="5">' . $name . '</th><td>' . $latest . '</td><td></td>'
                     . '<td>' . $status . '</td></tr>';
-            foreach ($row['extensions'] as $id => $extension) {
+            $extensions = $row['extensions'];
+            uksort($extensions, fn($a, $b) => strnatcasecmp($extensions[$a]['name'], $extensions[$b]['name']) ?: strcmp($a, $b));
+            foreach ($extensions as $id => $extension) {
                 [$text, $colour] = self::STATUS_TEXT[$extension['status']];
                 $html .= '<tr' . ($extension['installed'] ? '' : ' class="text-muted"') . '>'
                         . '<td class="ps-4">' . self::esc($extension['name'])
@@ -133,19 +141,21 @@ final class ExtensionsReport {
             }
         }
 
-        return $html . '</tbody></table>';
-    }
-
-    private function renderOthers(array $others): string {
-        $html = '<table class="table table-sm table-bordered w-auto"><thead><tr>'
-                . '<th>Extension</th><th>Type</th><th>Enabled</th><th>Version here</th><th>DB schema</th>'
-                . '</tr></thead><tbody>';
-        foreach ($others as $id => $other) {
-            $html .= '<tr><td>' . self::esc($other['name']) . '<br><code class="small">' . self::esc($id) . '</code></td>'
-                    . '<td>' . self::esc(ucfirst($other['type'])) . '</td>'
-                    . '<td>' . self::enabled($other) . '</td>'
-                    . '<td>' . self::esc($other['version']) . '</td>'
-                    . '<td>' . self::esc($other['schema']) . '</td></tr>';
+        if (count($others) > 0) {
+            uksort($others, fn($a, $b) => strnatcasecmp($others[$a]['name'], $others[$b]['name']) ?: strcmp($a, $b));
+            $heading = $haveCatalogue ? 'Other Ramblers extensions on this site' : 'Ramblers extensions on this site';
+            $note = $haveCatalogue ? '<br><span class="small fw-normal">Installed here but not in the catalogue: they may be private, retired or not yet catalogued</span>' : '';
+            $html .= '<tr class="table-active"><th colspan="8">' . $heading . $note . '</th></tr>';
+            foreach ($others as $id => $other) {
+                $html .= '<tr><td class="ps-4">' . self::esc($other['name']) . '<br><code class="small">' . self::esc($id) . '</code></td>'
+                        . '<td>' . self::esc(ucfirst($other['type'])) . '</td>'
+                        . '<td>Yes</td>'
+                        . '<td>' . self::enabled($other) . '</td>'
+                        . '<td>' . self::esc($other['version']) . '</td>'
+                        . '<td></td>'
+                        . '<td>' . self::esc($other['schema']) . '</td>'
+                        . '<td></td></tr>';
+            }
         }
 
         return $html . '</tbody></table>';
