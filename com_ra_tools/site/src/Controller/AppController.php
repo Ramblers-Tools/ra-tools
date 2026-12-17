@@ -10,7 +10,10 @@
  *   index.php?option=com_ra_tools&task=app.bookings&format=json  the member's bookings (bearer token)
  *   index.php?option=com_ra_tools&task=app.weblink&format=json   (POST) a one-time link that logs the
  *                                                                member in to the website (bearer token)
- *   index.php?option=com_ra_tools&task=app.weblogin      the link itself: logs in, then opens the page
+ *   index.php?option=com_ra_tools&task=app.weblogin      the link itself: a page asking the member to
+ *                                                        continue (it doesn't log in by itself)
+ *   index.php?option=com_ra_tools&task=app.webcontinue   (POST) that page's Continue: logs in, then
+ *                                                        opens the page the app asked for
  *   index.php?option=com_ra_tools&task=app.signout&format=json   (POST) revokes the token
  *   index.php?option=com_ra_tools&task=app.signins       the member's app sign-ins, to remove any
  *   index.php?option=com_ra_tools&task=app.revoke        (POST) removes one of them
@@ -22,6 +25,13 @@
  * 18/11/26 RH Bookings checked through AppToken (scope "bookings"), shared with com_ra_footpaths.
  * 15/11/26 RH Log in on the sign-in page itself. Joomla's own login form sends a wrong password
  *             back to the full site's login page, which strands the member in the app's popup.
+ * 17/12/26 RH 4.7.2 After a security review of weblink / weblogin: the link shows a Continue page and
+ *             only its POST (with the form token) logs in, so a link can't log someone in unasked; it
+ *             never swaps one logged-in person for another; the session remembers the app sign-in it
+ *             came from, and plg_system_ra_tools ends it when that sign-in is removed; administrator
+ *             accounts and accounts that must reset their password get no links (409 not_allowed);
+ *             weblink checks the token before counting tries, then counts per sign-in; values that
+ *             aren't a single string are refused; failed website logins are logged (AF).
  * 17/12/26 RH 4.7.1 The website session from weblogin is marked, so plg_system_ra_tools keeps it out of
  *             the account pages; weblink only gives links while that plugin is enabled.
  * 17/12/26 RH 4.7.0 weblink / weblogin: booking an event from the app. The app asks for a one-time
@@ -146,14 +156,13 @@ class AppController extends BaseController {
         if (!$store->allowTry((string) ($_SERVER['REMOTE_ADDR'] ?? ''))) {
             return $this->json(429, ['error' => 'slow_down']);
         }
-        $post = $this->input->post;
-        $form = [
-            'grant_type' => $post->getString('grant_type'),
-            'code' => $post->getString('code'),
-            'code_verifier' => $post->getString('code_verifier'),
-            'redirect_uri' => $post->getString('redirect_uri'),
-            'client_id' => $post->getString('client_id'),
-        ];
+        $form = [];
+        foreach (['grant_type', 'code', 'code_verifier', 'redirect_uri', 'client_id'] as $name) {
+            $form[$name] = $this->postString($name);
+        }
+        if (in_array(null, $form, true)) {
+            return $this->json(400, ['error' => 'invalid_request']);
+        }
         if ($form['grant_type'] !== 'authorization_code' || $form['code'] === '') {
             return $this->json(400, ['error' => 'invalid_grant']);
         }
@@ -192,30 +201,41 @@ class AppController extends BaseController {
 
     /**
      * POST: a one-time link that logs the member in to this website and opens `return` (a page on
-     * this site, such as an event to book). Answers {"url": ..., "expires_in": 60}.
+     * this site, such as an event to book). Answers {"url": ..., "expires_in": 60}. Accounts that
+     * may use the administrator, or must set a new password first, get 409 not_allowed: the app
+     * then opens the page as it is (403 would make it ask the member to sign in again, for ever).
      */
     public function weblink() {
         if ($this->input->getMethod() !== 'POST') {
             return $this->json(405, ['error' => 'invalid_request']);
         }
         $store = new AppSignInStore;
-        if (!$store->allowTry((string) ($_SERVER['REMOTE_ADDR'] ?? ''))) {
-            return $this->json(429, ['error' => 'slow_down']);
-        }
         $user = AppToken::user('weblogin', $error, $token);
         if ($user === null) {
+            // Count only failed tries by address, so members behind one address (a club's wifi,
+            // a phone network) don't use up each other's tries.
+            if (!$store->allowTry((string) ($_SERVER['REMOTE_ADDR'] ?? ''))) {
+                return $this->json(429, ['error' => 'slow_down']);
+            }
             return $this->json($error === 'insufficient_scope' ? 403 : 401, ['error' => $error]);
+        }
+        if (!$store->allowTry('tok:' . (int) $token['id'])) {
+            return $this->json(429, ['error' => 'slow_down']);
         }
         // The guard that keeps an app-started session out of the account pages lives in
         // plg_system_ra_tools. Without it, give no links: the app then opens the page as it is.
         if (!PluginHelper::isEnabled('system', 'ra_tools')) {
             return $this->json(501, ['error' => 'not_enabled']);
         }
-        $return = AppSignIn::webLoginReturn(trim($this->input->post->getString('return', '')), Uri::root());
+        if (self::accountProblem($user) !== null) {
+            return $this->json(409, ['error' => 'not_allowed']);
+        }
+        $return = $this->postString('return');
+        $return = $return === null ? null : AppSignIn::webLoginReturn(trim($return), Uri::root());
         if ($return === null) {
             return $this->json(400, ['error' => 'invalid_request']);
         }
-        $code = $store->createWebLoginCode((int) $user->id, (string) $token['client_id'], $return);
+        $code = $store->createWebLoginCode((int) $user->id, (string) $token['client_id'], $return, (int) $token['id']);
         return $this->json(200, [
                     'url' => Uri::root() . 'index.php?option=com_ra_tools&task=app.weblogin&code=' . rawurlencode($code),
                     'expires_in' => AppSignIn::CODE_SECONDS,
@@ -223,44 +243,170 @@ class AppController extends BaseController {
     }
 
     /**
-     * GET: the one-time link from weblink. Logs the member in, as Joomla's own passkey login does
-     * (the site's user plugins run, and two-factor login still applies), then opens the page the
-     * app asked for. A used, expired or unknown link goes to the home page with a message.
+     * GET: the one-time link from weblink. Doesn't log in or use up the link: it asks the member to
+     * continue as themselves, and only that form (webcontinue) logs in. If someone else is logged
+     * in in this browser, it says so and leaves them logged in. If the member is already logged
+     * in, it opens the page. A used, expired or unknown link goes to the home page with a message.
      */
     public function weblogin() {
+        $store = new AppSignInStore;
+        $code = self::cleanCode(AppSignIn::requestString($this->input->get->get('code', null, 'RAW')));
+        $row = $code === null ? null : $store->peekCode($code);
+        $member = $this->webLoginMember($store, $row);
+        $situation = $this->situationFor($member);
+        if ($situation === 'other') {
+            return $this->otherUserPage($store, $member);
+        }
+        if ($situation === 'same') {
+            // Already logged in as the member (perhaps with the password): nothing to log in.
+            if ($store->takeCode($code) === null) {
+                $this->expired();
+            }
+            $this->app->redirect((string) $row['redirect_uri'], 303);
+        }
+        return $this->page('weblogin', ['name' => (string) $member->name, 'code' => $code], true, 'no-referrer');
+    }
+
+    /**
+     * POST: Continue on the weblogin page. Uses up the link, logs the member in, as Joomla's own
+     * passkey login does (the site's user plugins run, and two-factor login still applies), then
+     * opens the page the app asked for.
+     */
+    public function webcontinue() {
         $this->app->setHeader('Referrer-Policy', 'no-referrer', true);
         $this->app->setHeader('Cache-Control', 'no-store', true);
+        if ($this->input->getMethod() !== 'POST' || !Session::checkToken('post')) {
+            $this->expired();
+        }
         $store = new AppSignInStore;
-        $code = $this->input->get->getString('code', '');
-        $row = $code === '' ? null : $store->takeCode($code);
-        $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-        $member = null;
-        if ($row !== null && AppSignIn::webLoginCodeProblem($row, $now) === null
-                && AppSignIn::webLoginReturn((string) $row['redirect_uri'], Uri::root()) !== null) {
-            $member = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById((int) $row['user_id']);
+        $code = self::cleanCode(AppSignIn::requestString($this->input->post->get('code', null, 'RAW')));
+        if ($code === null) {
+            $this->expired();
         }
-        if (!$member || !$member->id || $member->block || !empty($member->activation)) {
-            $this->app->enqueueMessage('That link from the app has expired. Please try again from the app.', 'warning');
-            $this->app->redirect(Uri::root(), 303);
+        // Check before using it up: if someone else has logged in here since, the link still works
+        // once they've logged out.
+        $member = $this->webLoginMember($store, $store->peekCode($code));
+        $situation = $this->situationFor($member);
+        if ($situation === 'other') {
+            return $this->otherUserPage($store, $member);
         }
-        $current = $this->app->getIdentity();
-        $loggedInAlready = $current && !$current->guest && (int) $current->id === (int) $member->id;
-        if (!$loggedInAlready) {
-            if ($current && !$current->guest) {
-                // Someone else is logged in in this browser: drop their session data here (not
-                // their other sessions), so nothing of theirs carries over to the member.
-                $this->app->getSession()->clear();
+        $row = $store->takeCode($code);
+        $member = $this->webLoginMember($store, $row);
+        if ($situation === 'same') {
+            $this->app->redirect((string) $row['redirect_uri'], 303);
+        }
+        $tokenId = (int) ($row['token_id'] ?? 0);
+        if ($tokenId > 0 && $store->webLoginSessionProblem($tokenId, (int) $member->id) !== null) {
+            $this->refuse($store, $member, 'revoked');
+        }
+        if (!PluginHelper::isEnabled('system', 'ra_tools')) {
+            $this->refuse($store, $member, 'not_enabled', 'We couldn\'t log you in to the website. Please log in here, or try again from the app.');
+        }
+        if (!$this->logInWithoutPassword($member)) {
+            // A user plugin may have refused after the session was given to the member: undo that.
+            $now = $this->app->getIdentity();
+            if ($now && !$now->guest) {
+                $this->endThisSession();
             }
-            if (!PluginHelper::isEnabled('system', 'ra_tools') || !$this->logInWithoutPassword($member)) {
-                $this->app->enqueueMessage('We couldn\'t log you in to the website. Please log in here, or try again from the app.', 'warning');
-                $this->app->redirect(Uri::root(), 303);
-            }
-            // Mark the (new) session: it may book, but not change the account.
-            $this->app->getSession()->set(AppSignIn::WEBLOGIN_SESSION_KEY, true);
-            $store->log('AW', (int) $member->id, 'App website login: ' . $member->name . ', '
-                    . AppSignIn::deviceName((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')));
+            $this->refuse($store, $member, 'refused', 'We couldn\'t log you in to the website. Please log in here, or try again from the app.');
         }
+        // Mark the (new) session with the app sign-in it came from: it may book, but not change
+        // the account, and it ends if that sign-in is removed. (true for a link made before 4.7.2.)
+        $this->app->getSession()->set(AppSignIn::WEBLOGIN_SESSION_KEY, $tokenId > 0 ? $tokenId : true);
+        $store->log('AW', (int) $member->id, 'App website login: ' . $member->name . ', '
+                . AppSignIn::deviceName((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')));
         $this->app->redirect((string) $row['redirect_uri'], 303);
+    }
+
+    /**
+     * The member a website login code is for, if it may still log them in. Otherwise logs why
+     * (when the code was a real one) and goes to the home page with a message; doesn't return.
+     */
+    private function webLoginMember(AppSignInStore $store, ?array $row) {
+        if ($row === null) {
+            $this->expired();
+        }
+        $userId = (int) $row['user_id'];
+        $problem = AppSignIn::webLoginCodeProblem($row, new \DateTimeImmutable('now', new \DateTimeZone('UTC')))
+                ?? (AppSignIn::webLoginReturn((string) $row['redirect_uri'], Uri::root()) === null ? 'return' : null);
+        $member = null;
+        if ($problem === null) {
+            $member = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($userId);
+            if (!$member || !$member->id) {
+                $problem = 'no_user';
+            } else {
+                $problem = AppSignIn::webLoginMemberProblem((int) $member->block, (string) $member->activation,
+                                $member->lastvisitDate === null ? null : (string) $member->lastvisitDate)
+                        ?? self::accountProblem($member);
+            }
+        }
+        if ($problem !== null) {
+            $this->refuse($store, $member, $problem, null, $userId);
+        }
+        return $member;
+    }
+
+    /** 'guest', 'same' or 'other': who is logged in in this browser, compared with the member. */
+    private function situationFor($member): string {
+        $current = $this->app->getIdentity();
+        return AppSignIn::webLoginSituation($current ? (int) $current->id : 0, !$current || $current->guest, (int) $member->id);
+    }
+
+    /** Someone else is logged in here: say so, with a way to log out. The link stays usable. */
+    private function otherUserPage(AppSignInStore $store, $member) {
+        $current = $this->app->getIdentity();
+        $store->log('AF', (int) $member->id, 'App website login refused (other-user): ' . $member->name);
+        return $this->page('weblogin', [
+                    'name' => (string) $member->name,
+                    'otherName' => (string) $current->name,
+                    'logoutUrl' => Route::_('index.php?option=com_users&task=user.logout&' . Session::getFormToken() . '=1', false),
+                        ], true, 'no-referrer');
+    }
+
+    /** Logs a refused website login (never the code) and goes to the home page with a message. */
+    private function refuse(AppSignInStore $store, $member, string $reason, ?string $message = null, int $userId = 0) {
+        $id = $member && $member->id ? (int) $member->id : $userId;
+        if ($id > 0) {
+            $store->log('AF', $id, 'App website login refused (' . $reason . ')' . ($member && $member->id ? ': ' . $member->name : ''));
+        }
+        $this->expired($message);
+    }
+
+    private function expired(?string $message = null) {
+        $this->app->setHeader('Cache-Control', 'no-store', true);
+        $this->app->enqueueMessage($message ?? 'That link from the app has expired. Please try again from the app.', 'warning');
+        $this->app->redirect(Uri::root(), 303);
+    }
+
+    /**
+     * Ends only this browser's session (not the member's others, as Joomla's logout would by
+     * default), for a login that a user plugin refused part way.
+     */
+    private function endThisSession(): void {
+        $session = $this->app->getSession();
+        $session->clear();
+        $session->fork(true);
+        $this->app->loadIdentity(Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById(0));
+    }
+
+    /** Why this account may not have a website login from the app (AppSignIn::webLinkAccountProblem). */
+    private static function accountProblem($user): ?string {
+        return AppSignIn::webLinkAccountProblem(
+                (bool) $user->authorise('core.login.admin') || (bool) $user->authorise('core.admin'),
+                !empty($user->requireReset));
+    }
+
+    /** A one-time code as the app sends it (base64url), or null. */
+    private static function cleanCode(?string $code): ?string {
+        return $code !== null && preg_match('/^[A-Za-z0-9_-]{20,200}$/', $code) ? $code : null;
+    }
+
+    /** A POST value that must be a single string: the value (filtered as usual), or null. */
+    private function postString(string $name): ?string {
+        if (AppSignIn::requestString($this->input->post->get($name, null, 'RAW')) === null) {
+            return null;
+        }
+        return (string) $this->input->post->getString($name, '');
     }
 
     /**
@@ -406,14 +552,14 @@ class AppController extends BaseController {
      * Without the site's menus and modules: on a phone the template puts them all above the
      * page, and the member would have to scroll past them to find the sign-in.
      */
-    private function page(string $layout, array $data, bool $bare = true) {
+    private function page(string $layout, array $data, bool $bare = true, string $referrer = 'same-origin') {
         if ($bare) {
             $this->app->getInput()->set('tmpl', 'component');
         }
         $this->app->setHeader('X-Frame-Options', 'DENY', true);
         $this->app->setHeader('Content-Security-Policy', "frame-ancestors 'none'", true);
         $this->app->setHeader('Cache-Control', 'no-store', true);
-        $this->app->setHeader('Referrer-Policy', 'same-origin', true);
+        $this->app->setHeader('Referrer-Policy', $referrer, true);
         $view = $this->getView('App', 'html', 'Site');
         $view->setLayout($layout);
         foreach ($data as $key => $value) {

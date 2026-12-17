@@ -10,6 +10,9 @@
  * 18/11/26 RH Tokens carry a scope; tokenFor() returns it for AppToken.
  * 17/12/26 RH One-time website login codes (createWebLoginCode), kept with the sign-in codes and
  *             told apart by AppSignIn::WEBLOGIN_MARKER. tokenFor() also returns the client_id.
+ * 17/12/26 RH 4.7.2 Website login codes keep the app sign-in (token_id) they came from, and revoking
+ *             a sign-in deletes its unused ones; peekCode(); webLoginSessionProblem() for the system
+ *             plugin; allowTry() takes any key (an IP address, or 'tok:<id>'); tokenFor() returns the id.
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -51,9 +54,11 @@ class AppSignInStore {
 
     /**
      * Makes a one-time code that logs the member in to this website and then opens $returnUrl
-     * (already checked with AppSignIn::webLoginReturn). Returns the code.
+     * (already checked with AppSignIn::webLoginReturn). $tokenId is the app sign-in that asked for
+     * it: revoking that sign-in deletes the code, and ends the website session it starts.
+     * Returns the code.
      */
-    public function createWebLoginCode(int $userId, string $clientId, string $returnUrl): string {
+    public function createWebLoginCode(int $userId, string $clientId, string $returnUrl, int $tokenId): string {
         $this->removeOldCodes();
         $code = AppSignIn::newSecret();
         $row = (object) [
@@ -64,9 +69,22 @@ class AppSignInStore {
                     'client_id' => $clientId,
                     'created' => self::now(),
                     'expires' => gmdate('Y-m-d H:i:s', time() + AppSignIn::CODE_SECONDS),
+                    'token_id' => $tokenId,
         ];
         $this->db->insertObject('#__ra_app_codes', $row);
         return $code;
+    }
+
+    /** Finds a code without using it up (the website login's confirm page). Null if there's none. */
+    public function peekCode(string $code): ?array {
+        $hash = AppSignIn::hash($code);
+        $query = $this->db->getQuery(true)
+                ->select('*')
+                ->from($this->db->quoteName('#__ra_app_codes'))
+                ->where($this->db->quoteName('code_hash') . ' = :hash')
+                ->bind(':hash', $hash);
+        $row = $this->db->setQuery($query)->loadAssoc();
+        return $row ?: null;
     }
 
     /** Finds a code and deletes it, so it can only be used once. Null if there's no such code. */
@@ -125,7 +143,7 @@ class AppSignInStore {
     }
 
     /**
-     * A working token's member, scopes and app: ['user_id' => int, 'scope' => string,
+     * A working token's id, member, scopes and app: ['id' => int, 'user_id' => int, 'scope' => string,
      * 'client_id' => string], or null when the
      * token is unknown, expired or revoked, or the member is blocked. Notes when it was last used.
      */
@@ -153,7 +171,7 @@ class AppSignInStore {
                 ->bind(':now', $now)
                 ->bind(':id', $id, ParameterType::INTEGER);
         $this->db->setQuery($update)->execute();
-        return ['user_id' => (int) $row['user_id'], 'scope' => (string) $row['scope'], 'client_id' => (string) $row['client_id']];
+        return ['id' => $id, 'user_id' => (int) $row['user_id'], 'scope' => (string) $row['scope'], 'client_id' => (string) $row['client_id']];
     }
 
     /** Revokes one token, by its value (the app signing out). Returns the member, if any. */
@@ -182,6 +200,18 @@ class AppSignInStore {
                     ->delete($this->db->quoteName('#__ra_app_codes'))
                     ->where($this->db->quoteName('user_id') . ' = :user')
                     ->bind(':user', $userId, ParameterType::INTEGER);
+            $this->db->setQuery($codes)->execute();
+        } else {
+            // Unused website login links from that sign-in go with it.
+            $marker = AppSignIn::WEBLOGIN_MARKER;
+            $codes = $this->db->getQuery(true)
+                    ->delete($this->db->quoteName('#__ra_app_codes'))
+                    ->where($this->db->quoteName('user_id') . ' = :user')
+                    ->where($this->db->quoteName('code_challenge') . ' = :marker')
+                    ->where($this->db->quoteName('token_id') . ' = :id')
+                    ->bind(':user', $userId, ParameterType::INTEGER)
+                    ->bind(':marker', $marker)
+                    ->bind(':id', $id, ParameterType::INTEGER);
             $this->db->setQuery($codes)->execute();
         }
         $now = self::now();
@@ -216,8 +246,24 @@ class AppSignInStore {
     }
 
     /**
-     * Counts a try at the token endpoint from this address. Returns false once there have been
-     * too many in the last minute. The address is stored hashed.
+     * Why a website session started from the app may not carry on (AppSignIn::webLoginSessionProblem),
+     * or null if it may: the app sign-in it came from has to still work, for the same member, who
+     * isn't blocked. Doesn't count as using the sign-in.
+     */
+    public function webLoginSessionProblem(int $tokenId, int $userId): ?string {
+        $query = $this->db->getQuery(true)
+                ->select(['t.user_id', 't.created', 't.last_used', 't.revoked', 'u.block'])
+                ->from($this->db->quoteName('#__ra_app_tokens', 't'))
+                ->join('INNER', $this->db->quoteName('#__users', 'u'), 'u.id = t.user_id')
+                ->where('t.id = :id')
+                ->bind(':id', $tokenId, ParameterType::INTEGER);
+        $row = $this->db->setQuery($query)->loadAssoc();
+        return AppSignIn::webLoginSessionProblem($row ?: null, $userId, new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+    }
+
+    /**
+     * Counts a try from this address (or other key, such as 'tok:<id>' for one app sign-in).
+     * Returns false once there have been too many in the last minute. The key is stored hashed.
      */
     public function allowTry(string $ip): bool {
         $hash = AppSignIn::hash('ra-app|' . $ip);

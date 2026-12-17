@@ -870,6 +870,7 @@ CREATE TABLE IF NOT EXISTS `#__ra_app_codes` (
   `client_id` VARCHAR(64) NOT NULL,
   `created` DATETIME NOT NULL,
   `expires` DATETIME NOT NULL,
+  `token_id` INT UNSIGNED NULL,
   PRIMARY KEY (`code_hash`),
   KEY `idx_expires` (`expires`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

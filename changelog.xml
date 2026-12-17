@@ -3,6 +3,20 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.2</version>
+        <date>2026-12-17</date>
+        <note>
+            <item><![CDATA[Ramblers Tools app, booking on the website (from a security review): the one-time link from the app no longer logs in by itself. It shows "Continue to the website as (name)?", and only the Continue button logs in, so a link sent to someone else can't log them in as another member]]></item>
+            <item><![CDATA[If someone else is already logged in in that browser, the link says so and asks them to log out first; it never swaps one person for another. If the member is already logged in, it just opens the page]]></item>
+            <item><![CDATA[Removing an app sign-in (on the app sign-ins page, signing out in the app, or a password change) now also logs out the website sessions the app started from it, and deletes any unused links. The RA Tools system plugin (1.2.0) does this, and keeps those sessions out of the administrator on sites that share sessions with it. Database: new column token_id in #__ra_app_codes]]></item>
+            <item><![CDATA[Accounts that can use the administrator, and accounts that must set a new password, get no website login from the app (the app opens the page and they log in as usual). A member with a password reset in progress is no longer refused]]></item>
+            <item><![CDATA[Tighter checks on the page a link may open (written-differently administrator and API addresses, non-ASCII characters), on values sent as lists, and on repeated tries (counted per app sign-in, and per address only when the sign-in fails). Failed website logins are noted in the log (record type AF)]]></item>
+            <item><![CDATA[The app's Allow page describes the website login more exactly]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.1</version>
         <date>2026-12-17</date>
         <note>
