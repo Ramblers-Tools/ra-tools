@@ -13,6 +13,7 @@
  * gets nothing without a token. Tokens are never logged.
  *
  * 18/11/26 RH Created (4.4.0)
+ * 17/12/26 RH Optional $token out-parameter with the token's scope and client_id (4.7.0, weblink).
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -29,10 +30,11 @@ final class AppToken {
      * The member signed in with this request's token, or null with $error set to 'invalid_token'
      * (no token, or an unknown, expired or revoked one, or a blocked member) or
      * 'insufficient_scope' (the token works but doesn't include $scope). Also notes when the token
-     * was last used.
+     * was last used. $token gets the token's ['user_id', 'scope', 'client_id'] when it works.
      */
-    public static function user(?string $scope = null, ?string &$error = null): ?User {
+    public static function user(?string $scope = null, ?string &$error = null, ?array &$token = null): ?User {
         $error = null;
+        $token = null;
         $row = (new AppSignInStore)->tokenFor(AppSignIn::bearer($_SERVER));
         if ($row === null) {
             $error = 'invalid_token';
@@ -47,6 +49,7 @@ final class AppToken {
             $error = 'invalid_token';
             return null;
         }
+        $token = $row;
         return $user;
     }
 }

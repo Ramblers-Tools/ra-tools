@@ -115,4 +115,52 @@ check(!AppSignIn::hasScope('bookings footpaths', 'walkroutes.write'), 'a 4.4.0 t
 check(!AppSignIn::hasScope(AppSignIn::SCOPES, 'walkroutes'), 'the write scope is not a read scope');
 check(!AppSignIn::hasScope(AppSignIn::SCOPES, 'footpaths.write'), 'new tokens still cannot write footpath records');
 check(!AppSignIn::hasScope('bookings', ''), 'an empty scope is never granted');
+// Website login links for booking from the app (4.7.0).
+check(AppSignIn::hasScope(AppSignIn::SCOPES, 'weblogin'), 'a new token can ask for a website login link');
+check(!AppSignIn::hasScope('bookings footpaths walkroutes.write', 'weblogin'), 'a 4.5.0 token cannot');
+check(!AppSignIn::hasScope(AppSignIn::SCOPES, 'web'), 'part of the weblogin scope does not count');
+
+$root = 'https://example.org/';
+$event = 'https://example.org/index.php?option=com_ra_events&view=event&id=42';
+check(AppSignIn::webLoginReturn($event, $root) === $event, 'an event page on the site is allowed');
+check(AppSignIn::webLoginReturn('https://example.org/events/christmas-dinner.html#book', $root) !== null, 'so is a friendly address with a fragment');
+check(AppSignIn::webLoginReturn('https://EXAMPLE.org/', $root) !== null, 'and the home page, whatever the case of the host');
+check(AppSignIn::webLoginReturn('https://example.org:443/x', $root) !== null, 'the default port is the same site');
+foreach ([
+    'another site' => 'https://evil.example/index.php',
+    'a look-alike host' => 'https://example.org.evil.example/',
+    'a host ending the same' => 'https://notexample.org/',
+    'plain http on an https site' => 'http://example.org/',
+    'another port' => 'https://example.org:8443/',
+    'the app scheme' => 'ramblerstools://signin',
+    'javascript' => 'javascript:alert(1)',
+    'a relative address' => '/index.php?option=com_ra_events',
+    'a protocol-relative address' => '//evil.example/',
+    'a user name' => 'https://evil@example.org/',
+    'the administrator' => 'https://example.org/administrator/index.php',
+    'the administrator in capitals' => 'https://example.org/Administrator/',
+    'the administrator encoded' => 'https://example.org/%61dministrator/',
+    'the API' => 'https://example.org/api/index.php/v1/users',
+    'dot segments' => 'https://example.org/events/../administrator/',
+    'a backslash' => 'https://example.org\\@evil.example/',
+    'a space' => 'https://example.org/a b',
+    'a new line' => "https://example.org/\nSet-Cookie:x",
+    'nothing' => '',
+    'too long' => 'https://example.org/' . str_repeat('a', 240),
+] as $what => $bad) {
+    check(AppSignIn::webLoginReturn($bad, $root) === null, "a login link may not lead to $what");
+}
+$sub = 'https://example.org/joomla/';
+check(AppSignIn::webLoginReturn('https://example.org/joomla/index.php?option=com_ra_events', $sub) !== null, 'a site in a folder allows its own pages');
+check(AppSignIn::webLoginReturn('https://example.org/joomla', $sub) !== null, 'and its folder without the slash');
+check(AppSignIn::webLoginReturn('https://example.org/other/', $sub) === null, 'but not the rest of the host');
+check(AppSignIn::webLoginReturn('https://example.org/joomla/administrator/', $sub) === null, 'nor its administrator');
+
+$web = ['code_challenge' => AppSignIn::WEBLOGIN_MARKER, 'redirect_uri' => $event, 'client_id' => 'ramblers-tools-ios',
+    'expires' => '2026-11-14 12:01:00'];
+check(AppSignIn::webLoginCodeProblem($web, $now) === null, 'a fresh website login code works');
+check(AppSignIn::webLoginCodeProblem($web, $now->modify('+61 seconds')) === 'expired', 'but not after 60 seconds');
+check(AppSignIn::codeProblem($web, ['client_id' => 'ramblers-tools-ios', 'redirect_uri' => $event, 'code_verifier' => $verifier], $now) === 'kind',
+        'a website login code can never be swapped for a token');
+check(AppSignIn::webLoginCodeProblem(['code_challenge' => $challenge] + $web, $now) === 'kind', 'and a sign-in code never logs anyone in to the website');
 echo "All passed\n";

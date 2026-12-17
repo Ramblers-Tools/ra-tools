@@ -8,6 +8,8 @@
  *
  * 14/11/26 RH Created
  * 18/11/26 RH Tokens carry a scope; tokenFor() returns it for AppToken.
+ * 17/12/26 RH One-time website login codes (createWebLoginCode), kept with the sign-in codes and
+ *             told apart by AppSignIn::WEBLOGIN_MARKER. tokenFor() also returns the client_id.
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -39,6 +41,26 @@ class AppSignInStore {
                     'user_id' => $userId,
                     'code_challenge' => $challenge,
                     'redirect_uri' => AppSignIn::REDIRECT_URI,
+                    'client_id' => $clientId,
+                    'created' => self::now(),
+                    'expires' => gmdate('Y-m-d H:i:s', time() + AppSignIn::CODE_SECONDS),
+        ];
+        $this->db->insertObject('#__ra_app_codes', $row);
+        return $code;
+    }
+
+    /**
+     * Makes a one-time code that logs the member in to this website and then opens $returnUrl
+     * (already checked with AppSignIn::webLoginReturn). Returns the code.
+     */
+    public function createWebLoginCode(int $userId, string $clientId, string $returnUrl): string {
+        $this->removeOldCodes();
+        $code = AppSignIn::newSecret();
+        $row = (object) [
+                    'code_hash' => AppSignIn::hash($code),
+                    'user_id' => $userId,
+                    'code_challenge' => AppSignIn::WEBLOGIN_MARKER,
+                    'redirect_uri' => $returnUrl,
                     'client_id' => $clientId,
                     'created' => self::now(),
                     'expires' => gmdate('Y-m-d H:i:s', time() + AppSignIn::CODE_SECONDS),
@@ -103,7 +125,8 @@ class AppSignInStore {
     }
 
     /**
-     * A working token's member and scopes: ['user_id' => int, 'scope' => string], or null when the
+     * A working token's member, scopes and app: ['user_id' => int, 'scope' => string,
+     * 'client_id' => string], or null when the
      * token is unknown, expired or revoked, or the member is blocked. Notes when it was last used.
      */
     public function tokenFor(string $token): ?array {
@@ -112,7 +135,7 @@ class AppSignInStore {
         }
         $hash = AppSignIn::hash($token);
         $query = $this->db->getQuery(true)
-                ->select(['t.id', 't.user_id', 't.scope', 't.created', 't.last_used', 't.revoked', 'u.block'])
+                ->select(['t.id', 't.user_id', 't.scope', 't.client_id', 't.created', 't.last_used', 't.revoked', 'u.block'])
                 ->from($this->db->quoteName('#__ra_app_tokens', 't'))
                 ->join('INNER', $this->db->quoteName('#__users', 'u'), 'u.id = t.user_id')
                 ->where('t.token_hash = :hash')
@@ -130,7 +153,7 @@ class AppSignInStore {
                 ->bind(':now', $now)
                 ->bind(':id', $id, ParameterType::INTEGER);
         $this->db->setQuery($update)->execute();
-        return ['user_id' => (int) $row['user_id'], 'scope' => (string) $row['scope']];
+        return ['user_id' => (int) $row['user_id'], 'scope' => (string) $row['scope'], 'client_id' => (string) $row['client_id']];
     }
 
     /** Revokes one token, by its value (the app signing out). Returns the member, if any. */

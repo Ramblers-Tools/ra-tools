@@ -8,6 +8,9 @@
  *   index.php?option=com_ra_tools&task=app.allow        (POST) the Allow / Cancel form
  *   index.php?option=com_ra_tools&task=app.token&format=json     (POST) a one-time code for a token
  *   index.php?option=com_ra_tools&task=app.bookings&format=json  the member's bookings (bearer token)
+ *   index.php?option=com_ra_tools&task=app.weblink&format=json   (POST) a one-time link that logs the
+ *                                                                member in to the website (bearer token)
+ *   index.php?option=com_ra_tools&task=app.weblogin      the link itself: logs in, then opens the page
  *   index.php?option=com_ra_tools&task=app.signout&format=json   (POST) revokes the token
  *   index.php?option=com_ra_tools&task=app.signins       the member's app sign-ins, to remove any
  *   index.php?option=com_ra_tools&task=app.revoke        (POST) removes one of them
@@ -19,13 +22,23 @@
  * 18/11/26 RH Bookings checked through AppToken (scope "bookings"), shared with com_ra_footpaths.
  * 15/11/26 RH Log in on the sign-in page itself. Joomla's own login form sends a wrong password
  *             back to the full site's login page, which strands the member in the app's popup.
+ * 17/12/26 RH 4.7.0 weblink / weblogin: booking an event from the app. The app asks for a one-time
+ *             link (token scope "weblogin"), opens it in the phone's browser, and the member is
+ *             logged in to the site and taken to the event's page to book there (including card
+ *             payment). The link works once, for 60 seconds, and only leads to a page on this site.
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Controller;
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Authentication\Authentication;
+use Joomla\CMS\Authentication\AuthenticationResponse;
+use Joomla\CMS\Event\User\AfterLoginEvent;
+use Joomla\CMS\Event\User\LoginEvent;
+use Joomla\CMS\Event\User\LoginFailureEvent;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Router\Route;
@@ -173,6 +186,116 @@ class AppController extends BaseController {
                     'generated_at' => gmdate('Y-m-d\TH:i:s\Z'),
                     'bookings' => (new AppBookings($db))->forUser($userId, Uri::root()),
         ]);
+    }
+
+    /**
+     * POST: a one-time link that logs the member in to this website and opens `return` (a page on
+     * this site, such as an event to book). Answers {"url": ..., "expires_in": 60}.
+     */
+    public function weblink() {
+        if ($this->input->getMethod() !== 'POST') {
+            return $this->json(405, ['error' => 'invalid_request']);
+        }
+        $store = new AppSignInStore;
+        if (!$store->allowTry((string) ($_SERVER['REMOTE_ADDR'] ?? ''))) {
+            return $this->json(429, ['error' => 'slow_down']);
+        }
+        $user = AppToken::user('weblogin', $error, $token);
+        if ($user === null) {
+            return $this->json($error === 'insufficient_scope' ? 403 : 401, ['error' => $error]);
+        }
+        $return = AppSignIn::webLoginReturn(trim($this->input->post->getString('return', '')), Uri::root());
+        if ($return === null) {
+            return $this->json(400, ['error' => 'invalid_request']);
+        }
+        $code = $store->createWebLoginCode((int) $user->id, (string) $token['client_id'], $return);
+        return $this->json(200, [
+                    'url' => Uri::root() . 'index.php?option=com_ra_tools&task=app.weblogin&code=' . rawurlencode($code),
+                    'expires_in' => AppSignIn::CODE_SECONDS,
+        ]);
+    }
+
+    /**
+     * GET: the one-time link from weblink. Logs the member in, as Joomla's own passkey login does
+     * (the site's user plugins run, and two-factor login still applies), then opens the page the
+     * app asked for. A used, expired or unknown link goes to the home page with a message.
+     */
+    public function weblogin() {
+        $this->app->setHeader('Referrer-Policy', 'no-referrer', true);
+        $this->app->setHeader('Cache-Control', 'no-store', true);
+        $store = new AppSignInStore;
+        $code = $this->input->get->getString('code', '');
+        $row = $code === '' ? null : $store->takeCode($code);
+        $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $member = null;
+        if ($row !== null && AppSignIn::webLoginCodeProblem($row, $now) === null
+                && AppSignIn::webLoginReturn((string) $row['redirect_uri'], Uri::root()) !== null) {
+            $member = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById((int) $row['user_id']);
+        }
+        if (!$member || !$member->id || $member->block || !empty($member->activation)) {
+            $this->app->enqueueMessage('That link from the app has expired. Please try again from the app.', 'warning');
+            $this->app->redirect(Uri::root(), 303);
+        }
+        $current = $this->app->getIdentity();
+        $loggedInAlready = $current && !$current->guest && (int) $current->id === (int) $member->id;
+        if (!$loggedInAlready) {
+            if ($current && !$current->guest) {
+                // Someone else is logged in in this browser: drop their session data here (not
+                // their other sessions), so nothing of theirs carries over to the member.
+                $this->app->getSession()->clear();
+            }
+            if (!$this->logInWithoutPassword($member)) {
+                $this->app->enqueueMessage('We couldn\'t log you in to the website. Please log in here, or try again from the app.', 'warning');
+                $this->app->redirect(Uri::root(), 303);
+            }
+            $store->log('AW', (int) $member->id, 'App website login: ' . $member->name . ', '
+                    . AppSignIn::deviceName((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')));
+        }
+        $this->app->redirect((string) $row['redirect_uri'], 303);
+    }
+
+    /**
+     * Logs a member in to the site without a password, the way Joomla's own passkey (WebAuthn)
+     * login does: a successful authentication response, then the user plugins' onUserLogin (which
+     * forks the session, stores the user and resets the two-factor check, so a member with
+     * two-factor login set up is asked for their code next), then onUserAfterLogin. Not
+     * "remember me". Returns false if a user plugin refused the login. The response type is
+     * "RaToolsApp": a site that wants no two-factor step here can add "ratoolsapp" to Users >
+     * Options > Multi-factor Authentication > Silent login response types.
+     */
+    private function logInWithoutPassword($member): bool {
+        class_exists(Authentication::class, true);
+        $response = new AuthenticationResponse();
+        $response->status = Authentication::STATUS_SUCCESS;
+        $response->type = 'RaToolsApp';
+        $response->username = $member->username;
+        $response->email = $member->email;
+        $response->fullname = $member->name;
+        $response->error_message = '';
+        $response->language = $member->getParam('language');
+        $options = ['remember' => false, 'action' => 'core.login.site', 'silent' => true];
+
+        $dispatcher = $this->app->getDispatcher();
+        PluginHelper::importPlugin('user', null, true, $dispatcher);
+        $event = new LoginEvent('onUserLogin', ['subject' => (array) $response, 'options' => $options]);
+        $dispatcher->dispatch('onUserLogin', $event);
+        $results = $event['result'] ?? [];
+        if (\in_array(false, \is_array($results) ? $results : [], true)) {
+            $dispatcher->dispatch('onUserLoginFailure', new LoginFailureEvent('onUserLoginFailure', [
+                'subject' => (array) $response, 'options' => $options,
+            ]));
+            return false;
+        }
+        $user = $this->app->getIdentity();
+        if (!$user || $user->guest || (int) $user->id !== (int) $member->id) {
+            return false;
+        }
+        $options['user'] = $user;
+        $options['responseType'] = $response->type;
+        $dispatcher->dispatch('onUserAfterLogin', new AfterLoginEvent('onUserAfterLogin', [
+            'options' => $options, 'subject' => (array) $response,
+        ]));
+        return true;
     }
 
     /** POST: the app signing out. Answers 200 even if the token was already gone. */
