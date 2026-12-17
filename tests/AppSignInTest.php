@@ -180,4 +180,59 @@ foreach ([
     check(!AppSignIn::appLoginMayUse('com_users', $task, $view), "an app login can't use $what");
 }
 check(!AppSignIn::appLoginMayUse(' COM_USERS ', '', 'profile'), 'whatever the case of the component');
+// 4.7.2: the administrator and API however the path is written, and printable ASCII only.
+foreach ([
+    'the administrator after two slashes' => 'https://example.org//administrator/',
+    'the administrator after three slashes' => 'https://example.org///administrator/index.php',
+    'the administrator after an encoded slash' => 'https://example.org/%2fadministrator/',
+    'the API after two slashes' => 'https://example.org//api/index.php/v1/users',
+    'the administrator with an encoded backslash' => 'https://example.org/administrator%5c',
+    'the administrator after an encoded backslash' => 'https://example.org/%5cadministrator/',
+    'dot segments with an encoded backslash' => 'https://example.org/events/..%5cadministrator/',
+    'an encoded new line' => 'https://example.org/a%0ab',
+    'a line separator (U+2028)' => "https://example.org/a\u{2028}b",
+    'a no-break space' => "https://example.org/a\u{00A0}b",
+    'a user name that looks like the host' => 'https://example.org@evil.example/',
+    'a tab' => "https://example.org/a\tb",
+] as $what => $bad) {
+    check(AppSignIn::webLoginReturn($bad, $root) === null, "a login link may not lead to $what");
+}
+check(AppSignIn::webLoginReturn('https://example.org/joomla//administrator/', $sub) === null, 'nor a folder site\'s administrator after two slashes');
+check(AppSignIn::webLoginReturn('https://example.org/joomla/%2Fapi/', $sub) === null, 'nor its API after an encoded slash');
+$long = 'https://example.org/' . str_repeat('a', AppSignIn::WEBLOGIN_RETURN_MAX - 20);
+check(strlen($long) === 255 && AppSignIn::webLoginReturn($long, $root) === $long, 'an address of 255 characters is allowed');
+check(AppSignIn::webLoginReturn($long . 'a', $root) === null, 'but not 256');
+check(AppSignIn::webLoginReturn('HTTPS://example.org/events/', $root) !== null, 'the scheme may be in capitals');
+check(AppSignIn::webLoginReturn('https://example.org/administrators-guide.html', $root) !== null, 'a page whose name starts with "administrator" is fine');
+check(AppSignIn::webLoginReturn('https://example.org/events//christmas.html', $root) !== null, 'and so are repeated slashes elsewhere');
+
+check(AppSignIn::requestString('abc') === 'abc', 'a single value is taken');
+check(AppSignIn::requestString(null) === '', 'a missing value is empty');
+check(AppSignIn::requestString(['abc']) === null, 'a list (code[]=...) is refused');
+check(AppSignIn::requestString(42) === null, 'and so is anything else that is not a string');
+
+check(AppSignIn::webLoginMemberProblem(0, '', '2026-11-01 10:00:00') === null, 'a member may be logged in from the app');
+check(AppSignIn::webLoginMemberProblem(0, 'a1b2c3', '2026-11-01 10:00:00') === null, 'even with a password reset in progress');
+check(AppSignIn::webLoginMemberProblem(1, '', '2026-11-01 10:00:00') === 'blocked', 'but not when blocked');
+check(AppSignIn::webLoginMemberProblem(0, 'a1b2c3', null) === 'not_activated', 'nor an account never activated');
+check(AppSignIn::webLoginMemberProblem(0, 'a1b2c3', '0000-00-00 00:00:00') === 'not_activated', 'with a zero last visit either');
+check(AppSignIn::webLoginMemberProblem(0, '', null) === null, 'an activated account that has never visited is fine');
+
+check(AppSignIn::webLinkAccountProblem(false, false) === null, 'a member may have a website login link');
+check(AppSignIn::webLinkAccountProblem(true, false) === 'admin', 'an administrator account may not');
+check(AppSignIn::webLinkAccountProblem(false, true) === 'reset', 'nor one that must set a new password');
+check(AppSignIn::webLinkAccountProblem(true, true) === 'admin', 'administrator comes first');
+
+check(AppSignIn::webLoginSituation(0, true, 7) === 'guest', 'nobody logged in: the member can continue');
+check(AppSignIn::webLoginSituation(7, false, 7) === 'same', 'the member already logged in');
+check(AppSignIn::webLoginSituation(8, false, 7) === 'other', 'someone else logged in is never swapped');
+check(AppSignIn::webLoginSituation(8, true, 7) === 'guest', 'a guest with a stale id is a guest');
+
+$signIn = ['user_id' => 7, 'created' => '2026-11-01 12:00:00', 'last_used' => '2026-11-14 11:00:00', 'revoked' => null, 'block' => 0];
+check(AppSignIn::webLoginSessionProblem($signIn, 7, $now) === null, 'a website session from a working app sign-in carries on');
+check(AppSignIn::webLoginSessionProblem(null, 7, $now) === 'gone', 'it ends when the sign-in is gone');
+check(AppSignIn::webLoginSessionProblem(['revoked' => '2026-11-14 11:30:00'] + $signIn, 7, $now) === 'revoked', 'or removed');
+check(AppSignIn::webLoginSessionProblem(['last_used' => '2026-05-01 12:00:00', 'created' => '2026-05-01 12:00:00'] + $signIn, 7, $now) === 'expired', 'or no longer works');
+check(AppSignIn::webLoginSessionProblem(['block' => 1] + $signIn, 7, $now) === 'blocked', 'or the member is blocked');
+check(AppSignIn::webLoginSessionProblem($signIn, 8, $now) === 'user', 'or the sign-in is someone else\'s');
 echo "All passed\n";

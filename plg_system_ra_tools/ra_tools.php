@@ -7,6 +7,7 @@ use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Uri\Uri;
 use Ramblers\Component\Ra_tools\Site\Helpers\AppSignIn;
+use Ramblers\Component\Ra_tools\Site\Helpers\AppSignInStore;
 
 /**
  * Removes component-owned records after Joomla removes a user, and keeps a website session started
@@ -16,27 +17,55 @@ use Ramblers\Component\Ra_tools\Site\Helpers\AppSignIn;
  *             pages, but not change the member's profile, email, password or two-factor login. A
  *             normal login with the password lifts it. com_ra_tools only gives the app links while
  *             this plugin is enabled.
+ * 17/12/26 RH 1.2.0 (RA Tools 4.7.2) Such a session ends when the app sign-in it came from is removed
+ *             (or stops working, or the member is blocked); and it can't use the administrator, if
+ *             the site shares sessions between the site and the administrator.
  */
 class PlgSystemRaTools extends CMSPlugin
 {
     /** The session flag com_ra_tools sets (AppSignIn::WEBLOGIN_SESSION_KEY). */
     private const APP_LOGIN = 'ra_tools.app_weblogin';
 
-    /** Keeps an app-started session out of the account pages. */
+    /**
+     * Keeps an app-started session out of the account pages and the administrator, and ends it
+     * once the app sign-in it came from has been removed.
+     */
     public function onAfterRoute(): void
     {
         $app = Factory::getApplication();
-        if (!$app->isClient('site')) {
+        $admin = $app->isClient('administrator');
+        if (!$admin && !$app->isClient('site')) {
             return;
         }
         $session = $app->getSession();
-        if (!$session->get(self::APP_LOGIN)) {
+        $mark = $session->get(self::APP_LOGIN);
+        if (!$mark) {
             return;
         }
         $user = $app->getIdentity();
         if (!$user || $user->guest) {
             $session->remove(self::APP_LOGIN);
             return;
+        }
+        // Since 4.7.2 the mark is the app sign-in's id (sessions from 4.7.1 have true: they keep
+        // the other limits until they end).
+        if (is_int($mark) || (is_string($mark) && ctype_digit($mark))) {
+            $problem = class_exists(AppSignInStore::class)
+                ? (new AppSignInStore())->webLoginSessionProblem((int) $mark, (int) $user->id)
+                : 'gone';
+            if ($problem !== null) {
+                // Only this session: not the member's others, as Joomla's logout would.
+                $session->clear();
+                $session->fork(true);
+                $app->enqueueMessage('You were logged out because the app\'s sign-in was removed.', 'warning');
+                $app->redirect(Uri::root(), 303);
+            }
+        }
+        if ($admin) {
+            // Only possible when the site shares sessions with the administrator. Send them back
+            // to the site, still logged in there.
+            $app->enqueueMessage('You were logged in from the Ramblers Tools app. To use the administrator, log out, then log in with your password.', 'warning');
+            $app->redirect(Uri::root(), 303);
         }
         $input = $app->getInput();
         $option = (string) $input->getCmd('option', '');

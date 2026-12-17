@@ -20,6 +20,9 @@
  * 17/12/26 RH 4.7.1 A website session started from the app is marked (WEBLOGIN_SESSION_KEY), and
  *             plg_system_ra_tools keeps it out of Joomla's account pages (appLoginMayUse), so an app
  *             token can't be turned into changing the member's email, password or two-factor login.
+ * 17/12/26 RH 4.7.2 After a security review: webLoginReturn() maps backslashes, collapses repeated
+ *             slashes and takes printable ASCII only; new webLoginMemberProblem(), webLinkAccountProblem(),
+ *             webLoginSituation(), webLoginSessionProblem() and requestString().
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -154,10 +157,11 @@ class AppSignIn {
     /**
      * The address a website login link may lead to: $url itself if it's an absolute http(s)
      * address on this site ($root is Uri::root(), with its trailing slash), else null. Not the
-     * administrator or the API, no user name or password in it, nothing odd in the path.
+     * administrator or the API (however the path is written), no user name or password in it,
+     * printable ASCII only, nothing odd in the path.
      */
     public static function webLoginReturn(string $url, string $root): ?string {
-        if ($url === '' || strlen($url) > self::WEBLOGIN_RETURN_MAX || preg_match('/[\x00-\x20\x7f\\\\]/', $url)) {
+        if ($url === '' || strlen($url) > self::WEBLOGIN_RETURN_MAX || !preg_match('/^[\x21-\x7e]+$/', $url) || strpos($url, '\\') !== false) {
             return null;
         }
         $to = parse_url($url);
@@ -184,7 +188,13 @@ class AppSignIn {
         if (strpos($path, $base) !== 0) {
             return null;
         }
+        // What the web server may make of the rest of the path: decoded, backslashes as slashes,
+        // and repeated slashes as one (so //administrator/ and /%2fadministrator/ are caught).
         $rest = strtolower(rawurldecode(substr($path, strlen($base))));
+        if (preg_match('/[\x00-\x1f\x7f]/', $rest)) {
+            return null;
+        }
+        $rest = ltrim(preg_replace('#/+#', '/', str_replace('\\', '/', $rest)), '/');
         if (preg_match('#(^|/)\.\.?(/|$)#', $rest) || preg_match('#^(administrator|api)(/|$)#', $rest)) {
             return null;
         }
@@ -218,6 +228,78 @@ class AppSignIn {
             return 'expired';
         }
         return null;
+    }
+
+    /**
+     * A request value that must be a single string: the value, or null when it's anything else
+     * (an array from code[]=..., say). A missing value is ''.
+     */
+    public static function requestString($value): ?string {
+        if ($value === null) {
+            return '';
+        }
+        return is_string($value) ? $value : null;
+    }
+
+    /**
+     * Whether a member may be logged in to the website from the app: null, or 'blocked', or
+     * 'not_activated' (an account that was never activated: an activation code and no visit yet).
+     * An activation code on an account that has been used is a password reset in progress, which
+     * doesn't stop them.
+     */
+    public static function webLoginMemberProblem(int $block, ?string $activation, ?string $lastVisit): ?string {
+        if ($block !== 0) {
+            return 'blocked';
+        }
+        $visited = $lastVisit !== null && trim($lastVisit) !== '' && strpos($lastVisit, '0000-00-00') !== 0;
+        if (trim((string) $activation) !== '' && !$visited) {
+            return 'not_activated';
+        }
+        return null;
+    }
+
+    /**
+     * Whether the app may have a website login link for this account: null, or 'admin' (it may use
+     * the administrator, or is a Super User) or 'reset' (Joomla wants a new password first, which
+     * an app login can't set). weblink answers 409 not_allowed: the app then opens the page as it is.
+     */
+    public static function webLinkAccountProblem(bool $mayUseAdmin, bool $requireReset): ?string {
+        if ($mayUseAdmin) {
+            return 'admin';
+        }
+        return $requireReset ? 'reset' : null;
+    }
+
+    /**
+     * Who is logged in in the browser that opened a website login link: 'guest', 'same' (the
+     * member already) or 'other' (someone else, who has to log out first: never swapped).
+     */
+    public static function webLoginSituation(int $currentId, bool $guest, int $memberId): string {
+        if ($guest || $currentId <= 0) {
+            return 'guest';
+        }
+        return $currentId === $memberId ? 'same' : 'other';
+    }
+
+    /**
+     * Whether a website session started from the app may carry on: null, or why not ('gone',
+     * 'revoked', 'expired', 'blocked', 'user'). $row is the app sign-in (token) it came from, with
+     * the member's block, or null if there's no such sign-in; $userId is who the session is for.
+     */
+    public static function webLoginSessionProblem(?array $row, int $userId, \DateTimeImmutable $now): ?string {
+        if ($row === null) {
+            return 'gone';
+        }
+        if ((int) ($row['user_id'] ?? 0) !== $userId) {
+            return 'user';
+        }
+        if (!empty($row['revoked'])) {
+            return 'revoked';
+        }
+        if (!self::tokenUsable($row, $now)) {
+            return 'expired';
+        }
+        return (int) ($row['block'] ?? 0) !== 0 ? 'blocked' : null;
     }
 
     /** Whether a stored token still works. Dates are UTC 'Y-m-d H:i:s'. */
