@@ -3,6 +3,20 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.4</version>
+        <date>2026-12-17</date>
+        <note>
+            <item><![CDATA[Product scan: the scan group "RA API scan" is now given "Access Web Services" on RA Tools, which Joomla 5.4.11 and later require; without it the scan was refused with HTTP 403 "Access Denied". Existing sites run php cli/joomla.php ra_tools:scanuser again]]></item>
+            <item><![CDATA[Test the API explains a 403 reply in terms of the "Access Web Services" permission]]></item>
+            <item><![CDATA[API sites: new Sub system RA Develop, used by the product scan]]></item>
+            <item><![CDATA[ra_tools:scanuser (housekeeping plugin 1.3.1) says where on ramblers.tools the token goes, naming this site's group code]]></item>
+            <item><![CDATA[Product scan token: the toolbar button says Return to dashboard]]></item>
+            <item><![CDATA[Extensions and versions: one table, with the products in alphabetical order, each followed by its extensions in alphabetical order; other Ramblers extensions on the site are the last group of the same table]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.3</version>
         <date>2026-12-17</date>
         <note>
