@@ -25,6 +25,9 @@
  * 18/11/26 RH Bookings checked through AppToken (scope "bookings"), shared with com_ra_footpaths.
  * 15/11/26 RH Log in on the sign-in page itself. Joomla's own login form sends a wrong password
  *             back to the full site's login page, which strands the member in the app's popup.
+ * 17/12/26 RH 4.7.3 Administrator accounts get website login links again (Richard: only a few admins,
+ *             who use those accounts day to day). The session is still kept out of the administrator
+ *             and the account pages.
  * 17/12/26 RH 4.7.2 After a security review of weblink / weblogin: the link shows a Continue page and
  *             only its POST (with the form token) logs in, so a link can't log someone in unasked; it
  *             never swaps one logged-in person for another; the session remembers the app sign-in it
@@ -202,7 +205,7 @@ class AppController extends BaseController {
     /**
      * POST: a one-time link that logs the member in to this website and opens `return` (a page on
      * this site, such as an event to book). Answers {"url": ..., "expires_in": 60}. Accounts that
-     * may use the administrator, or must set a new password first, get 409 not_allowed: the app
+     * must set a new password first get 409 not_allowed: the app
      * then opens the page as it is (403 would make it ask the member to sign in again, for ever).
      */
     public function weblink() {
@@ -391,9 +394,7 @@ class AppController extends BaseController {
 
     /** Why this account may not have a website login from the app (AppSignIn::webLinkAccountProblem). */
     private static function accountProblem($user): ?string {
-        return AppSignIn::webLinkAccountProblem(
-                (bool) $user->authorise('core.login.admin') || (bool) $user->authorise('core.admin'),
-                !empty($user->requireReset));
+        return AppSignIn::webLinkAccountProblem(!empty($user->requireReset));
     }
 
     /** A one-time code as the app sends it (base64url), or null. */
