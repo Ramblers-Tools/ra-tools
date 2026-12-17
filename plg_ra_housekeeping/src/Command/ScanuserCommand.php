@@ -10,6 +10,7 @@
  * The token is then copied to the master from RA Tools > Product scan token (or printed with --show-token).
  *
  * 16/12/26 CB Created
+ * 17/12/26 CB clearer instruction for where the token goes, naming the site's group code
  */
 
 namespace Ramblers\Plugin\Console\Ra_housekeeping\Command;
@@ -89,7 +90,8 @@ final class ScanuserCommand extends AbstractCommand
             }
             $io->text('Token: ' . $token);
         } else {
-            $io->text('Copy the token from RA Tools > Product scan token, into this site\'s API sites record on ramblers.tools');
+            $io->text('Copy the token from RA Tools > Product scan token; on ramblers.tools/administrator, paste this into the API Sites record for '
+                    . ($code !== '' ? $code : 'this site'));
         }
 
         return count($warnings) > 0 ? 2 : 0;
