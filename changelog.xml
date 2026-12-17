@@ -3,6 +3,17 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.0</version>
+        <date>2026-12-17</date>
+        <note>
+            <item><![CDATA[Ramblers Tools app: members can book an event from the app. The app asks for a one-time link (new endpoint app.weblink, token scope "weblogin"), opens it in the phone's browser, and the member is logged in to the website and taken to the event's page, where they book (and pay by card, if the event takes card payment) exactly as on the website]]></item>
+            <item><![CDATA[The link works once, for 60 seconds, and only leads to a page on the same site (never the administrator or the API). It logs in as Joomla's own passkey login does: the site's user plugins run and two-factor login still applies. Each use is noted in the log (record type AW)]]></item>
+            <item><![CDATA[The app's Allow page now also says the app can log you in to the website when you book an event. Members signed in to the app before this version are asked to sign in again the first time they book]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.6.3</version>
         <date>2026-12-16</date>
         <note>
