@@ -60,7 +60,7 @@ class HtmlView extends BaseHtmlView {
         }
 
         ToolbarHelper::title('Product scan token');
-        ToolbarHelper::back('Back', 'index.php?option=com_ra_tools&view=dashboard');
+        ToolbarHelper::back('Return to dashboard', 'index.php?option=com_ra_tools&view=dashboard');
 
         parent::display($tpl);
     }
