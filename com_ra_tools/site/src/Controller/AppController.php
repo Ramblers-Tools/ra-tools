@@ -28,8 +28,8 @@
  * 17/12/26 RH 4.7.2 After a security review of weblink / weblogin: the link shows a Continue page and
  *             only its POST (with the form token) logs in, so a link can't log someone in unasked; it
  *             never swaps one logged-in person for another; the session remembers the app sign-in it
- *             came from, and plg_system_ra_tools ends it when that sign-in is removed; administrator
- *             accounts and accounts that must reset their password get no links (409 not_allowed);
+ *             came from, and plg_system_ra_tools ends it when that sign-in is removed; accounts that
+ *             must reset their password get no links (409 not_allowed);
  *             weblink checks the token before counting tries, then counts per sign-in; values that
  *             aren't a single string are refused; failed website logins are logged (AF).
  * 17/12/26 RH 4.7.1 The website session from weblogin is marked, so plg_system_ra_tools keeps it out of
@@ -202,7 +202,7 @@ class AppController extends BaseController {
     /**
      * POST: a one-time link that logs the member in to this website and opens `return` (a page on
      * this site, such as an event to book). Answers {"url": ..., "expires_in": 60}. Accounts that
-     * may use the administrator, or must set a new password first, get 409 not_allowed: the app
+     * must set a new password first get 409 not_allowed: the app
      * then opens the page as it is (403 would make it ask the member to sign in again, for ever).
      */
     public function weblink() {
@@ -391,9 +391,7 @@ class AppController extends BaseController {
 
     /** Why this account may not have a website login from the app (AppSignIn::webLinkAccountProblem). */
     private static function accountProblem($user): ?string {
-        return AppSignIn::webLinkAccountProblem(
-                (bool) $user->authorise('core.login.admin') || (bool) $user->authorise('core.admin'),
-                !empty($user->requireReset));
+        return AppSignIn::webLinkAccountProblem(!empty($user->requireReset));
     }
 
     /** A one-time code as the app sends it (base64url), or null. */

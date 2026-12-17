@@ -259,14 +259,12 @@ class AppSignIn {
     }
 
     /**
-     * Whether the app may have a website login link for this account: null, or 'admin' (it may use
-     * the administrator, or is a Super User) or 'reset' (Joomla wants a new password first, which
-     * an app login can't set). weblink answers 409 not_allowed: the app then opens the page as it is.
+     * Whether the app may have a website login link for this account: null, or 'reset' (Joomla
+     * wants a new password first, which an app login can't set). weblink answers 409 not_allowed:
+     * the app then opens the page as it is. Administrator accounts may have links: the session is
+     * still kept out of the administrator and the account pages (plg_system_ra_tools).
      */
-    public static function webLinkAccountProblem(bool $mayUseAdmin, bool $requireReset): ?string {
-        if ($mayUseAdmin) {
-            return 'admin';
-        }
+    public static function webLinkAccountProblem(bool $requireReset): ?string {
         return $requireReset ? 'reset' : null;
     }
 
