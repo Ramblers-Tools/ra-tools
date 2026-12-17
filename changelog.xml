@@ -3,6 +3,17 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.1</version>
+        <date>2026-12-17</date>
+        <note>
+            <item><![CDATA[Ramblers Tools app: a website login made from the app (booking an event) can no longer change the member's account. The RA Tools system plugin (1.1.0) keeps that session out of Joomla's account pages: profile, email, password and two-factor settings. Logging out, logging in with the password and the two-factor prompt still work, and a normal login lifts the limit. Found in a security review: before this, a stolen app sign-in could have been used to change a member's email and password]]></item>
+            <item><![CDATA[The app only gets website login links while the RA Tools system plugin is enabled (System > Plugins > System - RA Tools). Without it the app opens the event page and the member logs in there as usual]]></item>
+            <item><![CDATA[The app's Allow page says that a login from the app can't change account details]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.0</version>
         <date>2026-12-17</date>
         <note>

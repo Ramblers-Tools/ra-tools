@@ -4,6 +4,7 @@
  * 18/11/26 RH Also footpath inspection records (token scope "footpaths", AppSignIn::SCOPES).
  * 20/11/26 RH Also sending routes the member records on group walks (scope "walkroutes.write").
  * 17/12/26 RH Also logging the member in to the website to book an event (scope "weblogin").
+ * 17/12/26 RH 4.7.1 Says that login can't change account details.
  */
 \defined('_JEXEC') or die;
 
@@ -19,7 +20,8 @@ $e = fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
     <p>The app will be able to see your name, your email address, your event bookings and, if you're a footpath
         inspector, the footpath inspection records. The only thing it can add is a walk route you choose to record and
         send. When you book an event from the app, it opens the event on this website with you already logged in, and
-        you book there as usual. It can't change anything else, and it never sees your password.</p>
+        you book there as usual. That login can't change your account details (email, password or two-factor login):
+        for those, log in with your password. The app can't change anything else, and it never sees your password.</p>
     <form method="post" action="<?php echo Route::_('index.php?option=com_ra_tools&task=app.allow'); ?>">
         <?php foreach ($this->params as $field => $value) : ?>
             <input type="hidden" name="<?php echo $e($field); ?>" value="<?php echo $e($value); ?>">

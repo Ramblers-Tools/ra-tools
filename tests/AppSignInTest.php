@@ -163,4 +163,21 @@ check(AppSignIn::webLoginCodeProblem($web, $now->modify('+61 seconds')) === 'exp
 check(AppSignIn::codeProblem($web, ['client_id' => 'ramblers-tools-ios', 'redirect_uri' => $event, 'code_verifier' => $verifier], $now) === 'kind',
         'a website login code can never be swapped for a token');
 check(AppSignIn::webLoginCodeProblem(['code_challenge' => $challenge] + $web, $now) === 'kind', 'and a sign-in code never logs anyone in to the website');
+// 4.7.1: a website session started from the app stays out of the account pages.
+check(AppSignIn::appLoginMayUse('com_ra_events', 'booking.save', ''), 'an app login can book an event');
+check(AppSignIn::appLoginMayUse('com_content', '', 'article'), 'and see pages');
+check(AppSignIn::appLoginMayUse('com_users', 'user.logout', ''), 'and log out');
+check(AppSignIn::appLoginMayUse('com_users', 'User.Login', ''), 'and log in properly, whatever the case');
+check(AppSignIn::appLoginMayUse('com_users', 'captive.validate', ''), 'and answer the two-factor prompt');
+check(AppSignIn::appLoginMayUse('com_users', '', 'captive'), 'and see it');
+check(AppSignIn::appLoginMayUse('com_users', '', 'login'), 'and see the login page');
+foreach ([
+    'the profile form' => ['', 'profile'], 'saving the profile (email, password)' => ['profile.save', ''],
+    'two-factor methods' => ['', 'methods'], 'adding a two-factor method' => ['method.save', ''],
+    'turning two-factor off' => ['methods.disable', ''], 'password reset' => ['reset.confirm', ''],
+    'a made-up task' => ['user.anything', ''],
+] as $what => [$task, $view]) {
+    check(!AppSignIn::appLoginMayUse('com_users', $task, $view), "an app login can't use $what");
+}
+check(!AppSignIn::appLoginMayUse(' COM_USERS ', '', 'profile'), 'whatever the case of the component');
 echo "All passed\n";
