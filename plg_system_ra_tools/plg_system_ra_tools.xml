@@ -7,8 +7,8 @@
 	<creationDate>3 October 2026</creationDate>
 	<copyright>Copyright (C) 2026 Charlie Bigley. All rights reserved.</copyright>
 	<license>GNU General Public License version 2 or later;</license>
-	<version>1.0.3</version>
-	<description>System plugin for RA Tools - removes component-owned records when a Joomla user is deleted.</description>
+	<version>1.1.0</version>
+	<description>System plugin for RA Tools - removes component-owned records when a Joomla user is deleted, and keeps a website session started from the Ramblers Tools app out of the account pages.</description>
 	<files>
 		<filename plugin="ra_tools">ra_tools.php</filename>
 	</files>

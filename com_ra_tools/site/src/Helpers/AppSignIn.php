@@ -17,6 +17,9 @@
  * 17/12/26 RH 4.7.0 "weblogin": the app may ask for a one-time link that logs the member in to this
  *             website (to book an event on the site's own booking page). Tokens from before 4.7.0
  *             lack it, so the app signs in again. webLoginReturn() and webLoginCodeProblem().
+ * 17/12/26 RH 4.7.1 A website session started from the app is marked (WEBLOGIN_SESSION_KEY), and
+ *             plg_system_ra_tools keeps it out of Joomla's account pages (appLoginMayUse), so an app
+ *             token can't be turned into changing the member's email, password or two-factor login.
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -60,6 +63,13 @@ class AppSignIn {
 
     /** The longest address a website login link may lead to (the column is VARCHAR(255)). */
     const WEBLOGIN_RETURN_MAX = 255;
+
+    /**
+     * Session flag for a website session started from the app's one-time link. Such a session can
+     * book and see pages, but not change the account (see appLoginMayUse); a normal login with the
+     * password clears it.
+     */
+    const WEBLOGIN_SESSION_KEY = 'ra_tools.app_weblogin';
 
     /** Whether a token's scopes (space separated) include the one an endpoint needs. */
     public static function hasScope(string $scopes, string $need): bool {
@@ -179,6 +189,24 @@ class AppSignIn {
             return null;
         }
         return $url;
+    }
+
+    /**
+     * Whether a website session started from the app may use this request. Everything is allowed
+     * except Joomla's own account pages (com_users), where only logging in, logging out and the
+     * two-factor prompt are allowed: no profile, email, password or two-factor changes. The values
+     * are the request's option, task and view, as the router set them.
+     */
+    public static function appLoginMayUse(string $option, string $task, string $view): bool {
+        if (strtolower(trim($option)) !== 'com_users') {
+            return true;
+        }
+        $task = strtolower(trim($task));
+        if ($task !== '') {
+            return in_array($task, ['user.login', 'user.logout', 'user.menulogout'], true)
+                    || str_starts_with($task, 'captive.');
+        }
+        return in_array(strtolower(trim($view)), ['', 'login', 'captive'], true);
     }
 
     /** Whether a stored code may still log its member in to the website. */

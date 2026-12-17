@@ -22,6 +22,8 @@
  * 18/11/26 RH Bookings checked through AppToken (scope "bookings"), shared with com_ra_footpaths.
  * 15/11/26 RH Log in on the sign-in page itself. Joomla's own login form sends a wrong password
  *             back to the full site's login page, which strands the member in the app's popup.
+ * 17/12/26 RH 4.7.1 The website session from weblogin is marked, so plg_system_ra_tools keeps it out of
+ *             the account pages; weblink only gives links while that plugin is enabled.
  * 17/12/26 RH 4.7.0 weblink / weblogin: booking an event from the app. The app asks for a one-time
  *             link (token scope "weblogin"), opens it in the phone's browser, and the member is
  *             logged in to the site and taken to the event's page to book there (including card
@@ -204,6 +206,11 @@ class AppController extends BaseController {
         if ($user === null) {
             return $this->json($error === 'insufficient_scope' ? 403 : 401, ['error' => $error]);
         }
+        // The guard that keeps an app-started session out of the account pages lives in
+        // plg_system_ra_tools. Without it, give no links: the app then opens the page as it is.
+        if (!PluginHelper::isEnabled('system', 'ra_tools')) {
+            return $this->json(501, ['error' => 'not_enabled']);
+        }
         $return = AppSignIn::webLoginReturn(trim($this->input->post->getString('return', '')), Uri::root());
         if ($return === null) {
             return $this->json(400, ['error' => 'invalid_request']);
@@ -244,10 +251,12 @@ class AppController extends BaseController {
                 // their other sessions), so nothing of theirs carries over to the member.
                 $this->app->getSession()->clear();
             }
-            if (!$this->logInWithoutPassword($member)) {
+            if (!PluginHelper::isEnabled('system', 'ra_tools') || !$this->logInWithoutPassword($member)) {
                 $this->app->enqueueMessage('We couldn\'t log you in to the website. Please log in here, or try again from the app.', 'warning');
                 $this->app->redirect(Uri::root(), 303);
             }
+            // Mark the (new) session: it may book, but not change the account.
+            $this->app->getSession()->set(AppSignIn::WEBLOGIN_SESSION_KEY, true);
             $store->log('AW', (int) $member->id, 'App website login: ' . $member->name . ', '
                     . AppSignIn::deviceName((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')));
         }
