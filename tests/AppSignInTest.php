@@ -218,10 +218,8 @@ check(AppSignIn::webLoginMemberProblem(0, 'a1b2c3', null) === 'not_activated', '
 check(AppSignIn::webLoginMemberProblem(0, 'a1b2c3', '0000-00-00 00:00:00') === 'not_activated', 'with a zero last visit either');
 check(AppSignIn::webLoginMemberProblem(0, '', null) === null, 'an activated account that has never visited is fine');
 
-check(AppSignIn::webLinkAccountProblem(false, false) === null, 'a member may have a website login link');
-check(AppSignIn::webLinkAccountProblem(true, false) === 'admin', 'an administrator account may not');
-check(AppSignIn::webLinkAccountProblem(false, true) === 'reset', 'nor one that must set a new password');
-check(AppSignIn::webLinkAccountProblem(true, true) === 'admin', 'administrator comes first');
+check(AppSignIn::webLinkAccountProblem(false) === null, 'a member (administrator or not) may have a website login link');
+check(AppSignIn::webLinkAccountProblem(true) === 'reset', 'but not one that must set a new password');
 
 check(AppSignIn::webLoginSituation(0, true, 7) === 'guest', 'nobody logged in: the member can continue');
 check(AppSignIn::webLoginSituation(7, false, 7) === 'same', 'the member already logged in');

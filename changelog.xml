@@ -3,6 +3,15 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.3</version>
+        <date>2026-12-17</date>
+        <note>
+            <item><![CDATA[Ramblers Tools app, booking on the website: accounts that can use the administrator get the website login from the app again, like any member. That login still can't use the administrator or change account details]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.2</version>
         <date>2026-12-17</date>
         <note>
