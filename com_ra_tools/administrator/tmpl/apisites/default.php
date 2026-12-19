@@ -6,10 +6,12 @@
  * 09/03/26 CB only refresh events for active sites
  * 24/09/26 CB add LoadUsers
  * 28/11/26 CB Delivery Test uses buildTaskButton (POST with token)
+ * 19/12/26 Claude RA Develop sites: Run now runs the product scan (RA Develop 2.1.0) for that site
  */
 // No direct access
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Component\ComponentHelper;
 use \Joomla\CMS\HTML\HTMLHelper;
 use \Joomla\CMS\Factory;
 use \Joomla\CMS\Uri\Uri;
@@ -33,6 +35,11 @@ $canRefreshEvents = $this->user->authorise('core.edit', 'com_ra_events');
 $canRefreshMembers = $this->user->authorise('core.edit', 'com_ra_members');
 $canTestDelivery = $this->user->authorise('core.edit', 'com_ra_delivery');
 $isSuperuser = $this->toolsHelper->isSuperuser();
+// The product scan belongs to RA Develop; its controller is linked to, with the form token in the link
+$canScanProducts = ComponentHelper::isEnabled('com_ra_develop')
+        && class_exists('Ramblers\\Component\\Ra_develop\\Administrator\\Helper\\ProductScanHelper')
+        && $this->user->authorise('core.manage', 'com_ra_develop');
+$scanClass = 'btn btn-sm ' . $this->toolsHelper->lookupColourCode('forest', 'B');
 
 $target_info = 'administrator/index.php?option=com_ra_tools&task=apisites.refreshEvents&mode=3&id=';
 ?>
@@ -173,6 +180,16 @@ $target_info = 'administrator/index.php?option=com_ra_tools&task=apisites.refres
                                         );
                                     }
                                     echo '</td>';  
+                                } elseif ($item->state == 1 AND ($item->sub_system == 'RA Develop')) {
+                                    echo '<td></td>';
+                                    echo '<td>';
+                                    if ($canScanProducts) {
+                                        $scanUrl = Route::_('index.php?option=com_ra_develop&task=scans.run&return=apisites&id='
+                                                . (int) $item->id . '&' . Session::getFormToken() . '=1');
+                                        echo '<a class="' . $scanClass . '" href="' . $scanUrl . '"'
+                                        . ' title="Scan this site for the products and extensions it has installed">Run now</a>';
+                                    }
+                                    echo '</td>';
                                 } else {
                                     echo '<td></td>';
                                     echo '<td></td>';
