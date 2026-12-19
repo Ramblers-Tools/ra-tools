@@ -908,6 +908,7 @@ CREATE TABLE IF NOT EXISTS `#__ra_walk_notifiers` (
   `latitude` DECIMAL(9,6) NULL DEFAULT NULL,
   `longitude` DECIMAL(9,6) NULL DEFAULT NULL,
   `state` TINYINT NOT NULL DEFAULT 1,
+  `agreed_conditions` TINYINT NOT NULL DEFAULT 0,
   `last_sent` DATETIME NULL DEFAULT NULL,
   `created` DATETIME NOT NULL,
   `modified` DATETIME NULL DEFAULT NULL,
