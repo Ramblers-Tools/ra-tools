@@ -591,7 +591,7 @@ echo $sql . '<br>';
     }
 
     public function showColours() {
-        echo '<link rel="stylesheet" type="text/css" href="/media/com_ra_tools/css/ramblers.css">';
+        echo '<link rel="stylesheet" type="text/css" href="' . Uri::root(true) . '/media/com_ra_tools/css/ramblers.css">';
         $c = array();
 
         $c[] = 'mustard';

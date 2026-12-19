@@ -29,6 +29,7 @@ use Joomla\CMS\Layout\LayoutHelper;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Toolbar\ToolbarHelper;
+use Joomla\CMS\Uri\Uri;
 use Ramblers\Component\Ra_events\Site\Helpers\EventsHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\SchemaHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\TokenHelper;
@@ -60,8 +61,8 @@ class SystemController extends FormController {
         $this->components[] = 'com_ra_events';
         $this->components[] = 'com_ra_mailman';
         $this->components[] = 'com_ra_walks';
-        $this->yes = '<img src="/media/com_ra_tools/tick.png" alt="OK" width="20" height="20">' . '<br>';
-        $this->no = '<img src="/media/com_ra_tools/cross.png" alt="Fail" width="20" height="20">';
+        $this->yes = '<img src="' . Uri::root(true) . '/media/com_ra_tools/tick.png" alt="OK" width="20" height="20">' . '<br>';
+        $this->no = '<img src="' . Uri::root(true) . '/media/com_ra_tools/cross.png" alt="Fail" width="20" height="20">';
         $wa = Factory::getApplication()->getDocument()->getWebAssetManager();
         $wa->registerAndUseStyle('ramblers', 'com_ra_tools/ramblers.css');
     }
@@ -72,8 +73,8 @@ class SystemController extends FormController {
             echo 'Access only permitted for Superusers';
             return;
         }
-        $this->yes = '<img src="/media/com_ra_tools/tick.png" alt="OK" width="20" height="20">' . '<br>';
-        $this->no = '<img src="/media/com_ra_tools/cross.png" alt="Fail" width="20" height="20">';
+        $this->yes = '<img src="' . Uri::root(true) . '/media/com_ra_tools/tick.png" alt="OK" width="20" height="20">' . '<br>';
+        $this->no = '<img src="' . Uri::root(true) . '/media/com_ra_tools/cross.png" alt="Fail" width="20" height="20">';
         echo 'This checks the current configuration of your Access setting.';
         $this->changes_required = 0;
         $this->missing_groups = 0;
