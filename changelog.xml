@@ -3,6 +3,15 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.6</version>
+        <date>2026-12-19</date>
+        <note>
+            <item><![CDATA[Sites installed in a subfolder (for example example.com/test/site) now work: RA Tools links and buttons to index.php and administrator/ pages, and its tick, cross and stylesheet files, are made from the site's own root instead of the domain root, so they no longer go to example.com/index.php]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.5</version>
         <date>2026-12-19</date>
         <note>

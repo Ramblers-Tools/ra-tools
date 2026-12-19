@@ -37,6 +37,7 @@
  * 09/12/26 CB checkUsergroup rewritten: public, returns the group id, finds Public by parent_id, optionally adds to Special
  * 15/12/26 CB displayTypeOverride and displayTypeButton: switch walks between list and map (issue #110)
  * 16/12/26 CB showExtensions removed: replaced by ExtensionsReport, which reads the ramblers.tools catalogue
+ * 19/12/26 RH buildLink and showLiteral: internal links and images use Uri::root(true), so sites in a subfolder work
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -292,8 +293,8 @@ class ToolsHelper {
     }
 
     static function buildLink($url, $text, $newWindow = 0, $class = "") {
-        // If called for an internal link, URL should start with a leading /
-        // If ommitted, a / is added
+        // Internal links (index.php? or administrator/) are made relative to the site root,
+        // so they still work when Joomla is installed in a subfolder (e.g. example.com/test/site)
         $q = chr(34);
         $out = PHP_EOL . "<a ";
 //        echo "BuildLink: url = $url, substr=" . substr($url, 0, 4) . ", text=$text, root=" . Uri::root() . "<br>";
@@ -303,7 +304,7 @@ class ToolsHelper {
         $out .= " href=" . $q;
         //       echo substr($url, 0, 14);
         if ((substr($url, 0, 14) == 'administrator/') || (substr($url, 0, 10) == 'index.php?')) {
-            $out .= '/';
+            $out .= Uri::root(true) . '/';
         }
         $out .= $url . $q;
         if ($newWindow) {
@@ -2217,9 +2218,9 @@ class ToolsHelper {
 
     private function showLiteral($value) {
         if ($value) {
-            return '<img src="/media/com_ra_tools/tick.png" width="20" height="20">' . 'Permitted';
+            return '<img src="' . Uri::root(true) . '/media/com_ra_tools/tick.png" width="20" height="20">' . 'Permitted';
         } else {
-            return '<img src="/media/com_ra_tools/cross.png" width="20" height="20">' . 'Denied';
+            return '<img src="' . Uri::root(true) . '/media/com_ra_tools/cross.png" width="20" height="20">' . 'Denied';
         }
     }
 
