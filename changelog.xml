@@ -3,6 +3,16 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.9</version>
+        <date>2026-12-19</date>
+        <note>
+            <item><![CDATA[API sites: a published RA Develop site has a Run now button, which runs the product scan for that site and records which products and extensions it has installed (needs RA Develop 2.1.0)]]></item>
+            <item><![CDATA[Dashboard, RA Development: Summary of extensions and Product by Organisations move to RA Develop's Reports screen (needs RA Develop 2.1.0), which also has Product scans; the link to Builds, retired in RA Develop 2.0.5, is removed]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.8</version>
         <date>2026-12-19</date>
         <note>
