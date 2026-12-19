@@ -3,6 +3,15 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.7</version>
+        <date>2026-12-19</date>
+        <note>
+            <item><![CDATA[Table #__ra_groups is repaired on install and upgrade. The Ramblers-webs Calendar download component also uses a table of that name, with only id, code, name and description; where it was there first, RA Tools' columns were missing and Refresh details of Groups failed. Any missing columns are now added (their description column is kept), and details, website and co_url may be empty, so the Calendar download component can still add groups with just a code and name]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.6</version>
         <date>2026-12-19</date>
         <note>
