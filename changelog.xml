@@ -3,6 +3,15 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.8</version>
+        <date>2026-12-19</date>
+        <note>
+            <item><![CDATA[Walks feed for the Ramblers Tools app: now includes where a linear walk finishes (end_point, from Walks Manager's end location), with its description, postcode, grid reference and map position, so the app can show the finish as well as the meeting and start points. Groups whose car shuffles go to the finish first need this]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.7</version>
         <date>2026-12-19</date>
         <note>

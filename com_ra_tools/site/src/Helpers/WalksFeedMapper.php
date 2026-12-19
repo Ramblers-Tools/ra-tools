@@ -13,6 +13,7 @@
  * 18/11/26 RH Routes uploaded through ra_tweaks (route) and the GPX / OS Maps / Outdoor Active labels (route_labels)
  * 20/11/26 RH The route walked: a member's recording from the app, shown by ra_tweaks (route_walked), only
  *             when the walk has no planned route
+ * 19/12/26 RH Where a linear walk finishes (end_point), from Walks Manager's end location
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -185,6 +186,8 @@ class WalksFeedMapper {
             'cancellation_reason' => $cancelled ? self::plainText($w['cancellation_reason'] ?? null) : null,
             'meeting_point' => self::location($w['meeting_location'] ?? null),
             'start_point' => self::location($w['start_location'] ?? null),
+            // Where a linear walk finishes (on a car shuffle, where everyone drives to first).
+            'end_point' => self::location($w['end_location'] ?? null),
             'leader' => self::leader($w['walk_leader'] ?? null),
             'url' => self::walkUrl($id, $walkPage, $w['url'] ?? null),
             'link' => self::link($w['external_url'] ?? null),
