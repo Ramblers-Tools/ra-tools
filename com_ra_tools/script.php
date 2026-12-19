@@ -15,6 +15,7 @@
  * 22/09/26 CB remove dependcies of plugins (needed by mailman)
  * 19/10/26 CB remove updateSites, updateGroups, schema checking
  * 09/11/26 CB Updates for Joomla 6 compatibility
+ * 19/12/26 RH repairGroupsTable: #__ra_groups may already exist from another extension (Ramblers-webs Calendar download)
  */
 
 \defined('_JEXEC') or die;
@@ -253,6 +254,7 @@ class Com_Ra_toolsInstallerScript {
         }
 
         $this->message('com_ra_tools is now at ' . ($installedVersion ?? 'not recorded') . '.');
+        $this->repairGroupsTable();
         if ($type == 'install') {
             $this->setUpScanUser();
         }
@@ -337,6 +339,84 @@ class Com_Ra_toolsInstallerScript {
 
     public function red($text) {
         Factory::getApplication()->enqueueMessage($text, 'warning');
+    }
+
+    /**
+     * Make #__ra_groups usable by RA Tools whoever created it.
+     *
+     * Another extension (the Ramblers-webs Calendar download component) also uses #__ra_groups,
+     * with only id, code, name and a generated description. If it was there first, the install SQL's
+     * CREATE TABLE IF NOT EXISTS leaves it alone, so RA Tools' columns are missing. This adds any
+     * missing columns and lets details, website and co_url be empty, so that the other extension
+     * can still insert rows with just code and name. Columns RA Tools does not use are left alone.
+     * A failure is reported but does not stop the install.
+     */
+    private function repairGroupsTable(): void {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $table = $db->replacePrefix('#__ra_groups');
+
+        try {
+            $query = $db->getQuery(true)
+                    ->select($db->quoteName(['COLUMN_NAME', 'IS_NULLABLE', 'CHARACTER_MAXIMUM_LENGTH']))
+                    ->from($db->quoteName('information_schema.COLUMNS'))
+                    ->where($db->quoteName('TABLE_SCHEMA') . ' = DATABASE()')
+                    ->where($db->quoteName('TABLE_NAME') . ' = :table')
+                    ->bind(':table', $table);
+            $columns = $db->setQuery($query)->loadObjectList('COLUMN_NAME');
+            if (empty($columns)) {
+                return;
+            }
+
+            // Column => definition, in RA Tools' order
+            $wanted = [
+                'area_id' => 'INT NOT NULL DEFAULT 1',
+                'code' => '',
+                'name' => '',
+                'bespoke' => "VARCHAR(1) NOT NULL DEFAULT '0'",
+                'details' => 'MEDIUMTEXT NULL',
+                'group_type' => "VARCHAR(1) NOT NULL DEFAULT 'G'",
+                'website' => 'VARCHAR(250) NULL',
+                'co_url' => 'VARCHAR(250) NULL',
+                'latitude' => 'DECIMAL(14,12) NOT NULL DEFAULT 0',
+                'longitude' => 'DECIMAL(14,12) NOT NULL DEFAULT 0',
+                'state' => 'INT NULL DEFAULT 0',
+                'created' => 'DATETIME NULL DEFAULT NULL',
+                'created_by' => 'INT NULL DEFAULT 0',
+                'modified' => 'DATETIME NULL DEFAULT NULL',
+                'modified_by' => 'INT NULL DEFAULT 0',
+                'checked_out' => 'INT UNSIGNED NULL',
+                'checked_out_time' => 'DATETIME NULL DEFAULT NULL',
+            ];
+
+            $changes = [];
+            $after = 'id';
+            foreach ($wanted as $column => $definition) {
+                if (!isset($columns[$column])) {
+                    if ($definition !== '') {
+                        $changes[] = 'ADD ' . $db->quoteName($column) . ' ' . $definition
+                                . ' AFTER ' . $db->quoteName($after);
+                    }
+                } elseif (in_array($column, ['details', 'website', 'co_url'], true)
+                        && $columns[$column]->IS_NULLABLE === 'NO') {
+                    $changes[] = 'MODIFY ' . $db->quoteName($column) . ' ' . $definition;
+                } elseif ($column === 'name' && (int) $columns[$column]->CHARACTER_MAXIMUM_LENGTH < 100) {
+                    // The other extension's name is char(80); RA Tools stores names up to 100
+                    $changes[] = 'MODIFY ' . $db->quoteName('name') . ' VARCHAR(100) NOT NULL';
+                }
+                if (isset($columns[$column]) || $definition !== '') {
+                    $after = $column;
+                }
+            }
+            if (empty($changes)) {
+                return;
+            }
+
+            $db->setQuery('ALTER TABLE ' . $db->quoteName($table) . ' ' . implode(', ', $changes))->execute();
+            $this->message('Table ' . $table . ' updated for RA Tools: ' . count($changes) . ' column change(s).');
+        } catch (\RuntimeException $exception) {
+            Factory::getApplication()->enqueueMessage('Could not update table ' . $table
+                    . ' for RA Tools: ' . $exception->getMessage(), 'warning');
+        }
     }
 
     public function uninstall($parent): bool {
