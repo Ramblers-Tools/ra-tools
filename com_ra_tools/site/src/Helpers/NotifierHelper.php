@@ -5,6 +5,7 @@
  * 07/12/26 CB getDueNotifiers, getWalkRows, buildEmailBody and markSent for command ra_tools:walksnotify
  * 14/12/26 CB buildEmailBody: link to task system.processEmail with a TokenHelper token for the user
  * 14/12/26 CB userId / setTokenUser: a guest arriving from the email link edits the addressee's preferences
+ * 19/12/26 CB buildInviteBody, inviteGroupCode, inviteeDetails for view Notifier_invite
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -15,6 +16,7 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
+use Joomla\Registry\Registry;
 
 /**
  * Walk notifier: preferences held in #__ra_walk_notifiers, and the walks feed they select
@@ -94,6 +96,25 @@ class NotifierHelper {
             }
             $body .= ' and open the Walks notifier.</p>';
         }
+
+        return $body;
+    }
+
+    /**
+     * HTML body (without the preamble added by ToolsHelper::sendEmail) of the email inviting
+     * a member to set up their preferences. $url is the link with its TokenHelper token.
+     */
+    public static function buildInviteBody(string $name, string $inviter, string $siteName, string $url): string {
+        $e = fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+
+        $body = '<p>Dear ' . $e($name) . ',</p>';
+        $body .= '<p>' . $e($inviter) . ' has invited you to receive a weekly email from ' . $e($siteName)
+                . ' with details of walks you may be interested in.</p>';
+        $body .= '<p>You choose the day the email is sent, the days of the week the walks take place, '
+                . 'how long they are, and how far from your postcode they start.</p>';
+        $body .= '<p><a href="' . $e($url) . '">Set up your walk notifications</a></p>';
+        $body .= '<p>You will not need to log in. The link can be used for ' . self::TOKEN_MAX_DAYS . ' days. '
+                . 'If you would rather not receive these emails, simply ignore this message.</p>';
 
         return $body;
     }
@@ -251,6 +272,51 @@ class NotifierHelper {
         }
 
         return $rows;
+    }
+
+    /**
+     * The members who may be invited by view Notifier_invite: '*' for all groups, else the group
+     * code of the menu item or, if it gives none, the home group of the inviter. Empty if none.
+     */
+    public static function inviteGroupCode(Registry $params, int $inviterId): string {
+        if ((int) $params->get('all_groups', 0) === 1) {
+            return '*';
+        }
+        $groupCode = strtoupper(trim((string) $params->get('group_code', '')));
+        if ($groupCode === '' && $inviterId > 0) {
+            $db = Factory::getContainer()->get(DatabaseInterface::class);
+            $query = $db->getQuery(true)
+                    ->select($db->quoteName('home_group'))
+                    ->from($db->quoteName('#__ra_profiles'))
+                    ->where($db->quoteName('id') . ' = ' . $inviterId);
+            $groupCode = strtoupper(trim((string) $db->setQuery($query)->loadResult()));
+        }
+
+        return preg_match('/^[A-Z0-9]{2,4}$/', $groupCode) === 1 ? $groupCode : '';
+    }
+
+    /**
+     * Id, name to address them by and email of a member who may be invited: not blocked, with
+     * an RA profile and, unless $groupCode is '*', with that home group. Null if not allowed.
+     */
+    public static function inviteeDetails(int $userId, string $groupCode): ?object {
+        if ($userId <= 0 || $groupCode === '') {
+            return null;
+        }
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $db->getQuery(true)
+                ->select('u.id, u.email')
+                ->select('COALESCE(NULLIF(TRIM(p.preferred_name), ' . $db->quote('') . '), u.name) AS name')
+                ->from($db->quoteName('#__users', 'u'))
+                ->join('INNER', $db->quoteName('#__ra_profiles', 'p') . ' ON p.id = u.id')
+                ->where('u.id = ' . $userId)
+                ->where('u.block = 0');
+        if ($groupCode !== '*') {
+            $query->where($db->quoteName('p.home_group') . ' = ' . $db->quote($groupCode));
+        }
+        $user = $db->setQuery($query)->loadObject();
+
+        return ($user && trim((string) $user->email) !== '') ? $user : null;
     }
 
     /**

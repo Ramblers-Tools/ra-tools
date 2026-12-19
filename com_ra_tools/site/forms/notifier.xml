@@ -107,12 +107,12 @@
             <option value="0">No</option>
             <option value="1">Yes</option>
         </field>
-        <field name="terms" 
-               type="radio" 
-               required="true" 
-               label="Terms and Conditions" 
-               >
-          <option value="1">I agree to my data being held in this website for the purpose of managing my booking, and in accordance with the Terms and Conditions.</option>
+        <field name="agreed_conditions"
+               type="radio"
+               required="true"
+               label="Terms and Conditions"
+               filter="integer">
+          <option value="1">I agree to my data being held in this website for the purpose of sending me walk notifications, and in accordance with the Terms and Conditions.</option>
         </field>
 
     </fieldset>

@@ -3,6 +3,16 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.5</version>
+        <date>2026-12-19</date>
+        <note>
+            <item><![CDATA[Walks notifier: agreeing to the Terms and Conditions is now saved with the preferences (and shown when they are opened again). Existing members tick it the next time they save. Database: new column agreed_conditions in #__ra_walk_notifiers]]></item>
+            <item><![CDATA[New front-end view Invite to Walks notifier: select a member and email them a link to the Walks notifier, where they can set up their preferences without logging in. The menu item says which members can be invited (one group, all groups, or the home group of the person inviting); its access level says who can send invitations]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.4</version>
         <date>2026-12-17</date>
         <note>
