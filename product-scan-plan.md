@@ -129,11 +129,14 @@ Response (sample; the values are illustrative):
     "joomla_version": "5.2.4",
     "php_version": "8.2.26",
     "ra_tools_version": "4.5.3",
+    "app_users": 12,
     "requested": 3,
     "generated": "2026-12-14T02:30:05+00:00"
   }
 }
 ```
+
+`app_users` (from RA Tools 4.7.10) is how many members use the Ramblers Tools app on the site: distinct, unblocked users with an app sign-in that isn't revoked and was used, or made, in the last 90 days. It is a count only. It is `null` if the site can't read it. RA Develop 2.1.1 stores it in `ra_product_scans.app_users` and shows it as the App column in Product usage.
 
 ### 3.3 API user, created by ra-tools
 
@@ -227,7 +230,7 @@ Every site can see the complete list of software that ramblers.tools makes publi
 | `ra_extension_types` | ra-develop | Add `joomla_type` VARCHAR(20) and `folder` VARCHAR(50). Add a 'Package' row. | Maps each type to Joomla's `#__extensions.type` and `folder`, so remote lookups are exact. |
 | `ra_product_usage` | ra-develop | Add `installed_version` VARCHAR(20), `enabled` TINYINT, `last_seen` DATETIME, `api_site_id` INT | One row per product per organisation, with the version of the product's main extension. Rows for in-scope products are rewritten by each successful scan. |
 | `ra_product_usage_extensions` (**new**) | ra-develop | `id`, `usage_id`, `extension_id` (→ `ra_extensions.id`), `version`, `enabled` | Every scanned extension of that product on that site. |
-| `ra_product_scans` (**new**) | ra-develop | `id`, `api_site_id`, `organisation_code`, `started`, `http_code`, `status`, `extensions_requested`, `extensions_found`, `joomla_version`, `php_version`, `message`, `inventory` (JSON) | One row per site per run. Shows when each site was last reached, why a scan failed, and what it reported. |
+| `ra_product_scans` (**new**) | ra-develop | `id`, `api_site_id`, `organisation_code`, `started`, `http_code`, `status`, `extensions_requested`, `extensions_found`, `joomla_version`, `php_version`, `app_users`, `message`, `inventory` (JSON) | One row per site per run. Shows when each site was last reached, why a scan failed, and what it reported. |
 | `ra_api_sites` | ra-tools | No schema change. New `sub_system` value 'RA Develop'. | One row per remote site, holding the token for that site's scan user. |
 
 Every schema change goes in a new update file in `sql/updates`, named for the next com_ra_develop version. The manifest is at 2.0.5, and update files exist for 0.3.0, 2.0.4 and 2.0.5, so the next is 2.0.6 or later. Existing installations, including ramblers.tools, only receive new columns and tables through these files.

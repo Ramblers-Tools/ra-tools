@@ -118,7 +118,7 @@ class Area_listController extends AdminController {
         $update_count = 0;
         $api_key = $this->jsonHelper->lookupApiKey();
         if ($api_key == '') {
-            $message = 'API key not found - please create a record in API sites';
+            $message = 'Ramblers Walks Manager API key not found - in RA Tools > API sites, create a record with URL https://ramblers.org.uk and the Walks Manager API key as its token';
             Factory::getApplication()->enqueueMessage($message, 'error');
         }
         $feedurl = 'https://walks-manager.ramblers.org.uk/api/volunteers/groups?api-key=' . $api_key;
@@ -251,7 +251,7 @@ class Area_listController extends AdminController {
 //       See https://app.swaggerhub.com/apis-docs/abateman/Ramblers-third-parties/1.0.0#/default/get_api_volunteers_groups
         $api_key = $this->jsonHelper->lookupApiKey();
         if ($api_key == '') {
-            $message = 'API key not found - please create a record in API sites';
+            $message = 'Ramblers Walks Manager API key not found - in RA Tools > API sites, create a record with URL https://ramblers.org.uk and the Walks Manager API key as its token';
             Factory::getApplication()->enqueueMessage($message, 'error');
         }
         $feedurl = 'https://walks-manager.ramblers.org.uk/api/volunteers/groups?api-key=' . $api_key;

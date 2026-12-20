@@ -13,6 +13,7 @@
  * which super users always have.
  *
  * 16/12/26 CB Created
+ * 20/12/26 Claude meta includes app_users, the number of members using the Ramblers Tools app (a count only)
  */
 
 namespace Ramblers\Component\Ra_tools\Api\Controller;
@@ -68,6 +69,7 @@ class InventoryController extends BaseController {
             'joomla_version' => JVERSION,
             'php_version' => PHP_VERSION,
             'ra_tools_version' => $raTools,
+            'app_users' => InventoryHelper::appUsers($db),
             'requested' => count($wanted),
             'generated' => gmdate('Y-m-d\TH:i:sP'),
         ];

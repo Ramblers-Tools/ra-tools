@@ -12,6 +12,7 @@
  * check them without Joomla.
  *
  * 16/12/26 CB Created
+ * 20/12/26 Claude appUsers: how many members use the Ramblers Tools app on this site (a count only)
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -29,6 +30,9 @@ final class InventoryHelper {
 
     /** The Joomla extension types that may be asked about. A plugin must name its folder. */
     public const TYPES = ['package', 'component', 'module', 'plugin', 'template', 'library', 'file'];
+
+    /** An app sign-in counts as active if it was used (or made) within this many days. */
+    public const APP_ACTIVE_DAYS = 90;
 
     /**
      * Turns the filter into a list of wanted extensions, keyed by their id (type[.folder]:element).
@@ -152,6 +156,29 @@ final class InventoryHelper {
         $manifest = json_decode((string) $db->setQuery($query)->loadResult(), true);
 
         return is_array($manifest) && isset($manifest['version']) ? (string) $manifest['version'] : '';
+    }
+
+    /**
+     * How many members are signed in to the Ramblers Tools app and have used it in the last APP_ACTIVE_DAYS days:
+     * distinct, unblocked users with a sign-in that isn't revoked. A count only, never who they are.
+     * Null if it can't be read (for example, the app tables are missing).
+     */
+    public static function appUsers(DatabaseInterface $db): ?int {
+        try {
+            $since = gmdate('Y-m-d H:i:s', time() - self::APP_ACTIVE_DAYS * 86400);
+            $query = $db->getQuery(true)
+                    ->select('COUNT(DISTINCT ' . $db->quoteName('t.user_id') . ')')
+                    ->from($db->quoteName('#__ra_app_tokens', 't'))
+                    ->join('INNER', $db->quoteName('#__users', 'u'), $db->quoteName('u.id') . ' = ' . $db->quoteName('t.user_id'))
+                    ->where($db->quoteName('t.revoked') . ' IS NULL')
+                    ->where($db->quoteName('u.block') . ' = 0')
+                    ->where('COALESCE(' . $db->quoteName('t.last_used') . ', ' . $db->quoteName('t.created') . ') >= :since')
+                    ->bind(':since', $since);
+
+            return (int) $db->setQuery($query)->loadResult();
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     private static function clip(string $text): string {
