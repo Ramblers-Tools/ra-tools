@@ -87,7 +87,7 @@ class JsonHelper {
 //
 //        $api_key = $this->lookupApiKey();
 //        if ($api_key == '') {
-//            $message = $message = 'API key not found - please create a record in API sites';
+//            $message = $message = 'Ramblers Walks Manager API key not found - in RA Tools > API sites, create a record with URL https://ramblers.org.uk and the Walks Manager API key as its token';
 //            Factory::getApplication()->enqueueMessage($message, 'error');
 //            return false;
 //        }
@@ -307,7 +307,7 @@ class JsonHelper {
         $toolsHelper = new Toolshelper;
         $api_key = $this->lookupApiKey();
         if ($api_key == '') {
-            $message = 'API key not found - please create a record in API sites';
+            $message = 'Ramblers Walks Manager API key not found - in RA Tools > API sites, create a record with URL https://ramblers.org.uk and the Walks Manager API key as its token';
             Factory::getApplication()->enqueueMessage($message, 'error');
             return false;
         }
@@ -325,7 +325,7 @@ class JsonHelper {
         }
         $api_key = $this->lookupApiKey();
         if ($api_key == '') {
-            $message = 'API key not found - please create a record in API sites';
+            $message = 'Ramblers Walks Manager API key not found - in RA Tools > API sites, create a record with URL https://ramblers.org.uk and the Walks Manager API key as its token';
             Factory::getApplication()->enqueueMessage($message, 'error');
             return false;
         }

@@ -3,6 +3,16 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.10</version>
+        <date>2026-12-20</date>
+        <note>
+            <item><![CDATA[Product scan: the inventory also reports how many members have used the Ramblers Tools app on the site in the last 90 days (a count only, never who they are). RA Develop 2.1.1 shows it as App in Product usage]]></item>
+            <item><![CDATA[The "API key not found" message now says which key is missing (Ramblers Walks Manager) and how to add it: an API sites record with URL https://ramblers.org.uk and the key as its token]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.9</version>
         <date>2026-12-19</date>
         <note>

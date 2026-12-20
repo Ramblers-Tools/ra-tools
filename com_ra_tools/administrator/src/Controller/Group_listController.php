@@ -98,7 +98,7 @@ class Group_listController extends AdminController {
 
         $api_key = $this->jsonHelper->lookupApiKey();
         if ($api_key == '') {
-            $message = 'API key not found - please create a record in API sites';
+            $message = 'Ramblers Walks Manager API key not found - in RA Tools > API sites, create a record with URL https://ramblers.org.uk and the Walks Manager API key as its token';
             $this->app->enqueueMessage($message, 'error');
         }
         $feedurl = 'https://walks-manager.ramblers.org.uk/api/volunteers/groups?api-key=' . $api_key;
