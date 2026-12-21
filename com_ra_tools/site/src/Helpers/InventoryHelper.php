@@ -13,6 +13,8 @@
  *
  * 16/12/26 CB Created
  * 20/12/26 Claude appUsers: how many members use the Ramblers Tools app on this site (a count only)
+ * 20/12/26 Claude discovery (filter[discover]=ra): also reports every Ramblers extension installed, whether asked
+ *          for or not, so the master sees components and plugins missing from its catalogue (section 3.8.3)
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -30,6 +32,9 @@ final class InventoryHelper {
 
     /** The Joomla extension types that may be asked about. A plugin must name its folder. */
     public const TYPES = ['package', 'component', 'module', 'plugin', 'template', 'library', 'file'];
+
+    /** The one discovery option: every Ramblers extension */
+    public const DISCOVER_RA = 'ra';
 
     /** An app sign-in counts as active if it was used (or made) within this many days. */
     public const APP_ACTIVE_DAYS = 90;
@@ -142,6 +147,102 @@ final class InventoryHelper {
                 ->whereIn($db->quoteName('element'), $elements, ParameterType::STRING);
 
         return self::match($wanted, (array) $db->setQuery($query)->loadObjectList());
+    }
+
+    /**
+     * Whether an extension's name marks it as a Ramblers extension: a component com_ra_*, package pkg_ra_*,
+     * module mod_ra_*, or plugin ra_* or ramblers* (such as ramblerswalks).
+     */
+    public static function isRamblers(string $type, string $element): bool {
+        $element = strtolower($element);
+        switch (strtolower($type)) {
+            case 'component':
+                return strpos($element, 'com_ra_') === 0;
+            case 'package':
+                return strpos($element, 'pkg_ra_') === 0;
+            case 'module':
+                return strpos($element, 'mod_ra_') === 0;
+            case 'plugin':
+                return strpos($element, 'ra_') === 0 || strpos($element, 'ramblers') === 0;
+        }
+
+        return false;
+    }
+
+    /**
+     * The Ramblers extensions installed that weren't already found: those whose name marks them (isRamblers),
+     * and every extension installed as part of a Ramblers package.
+     *
+     * @param   array  $rows   Objects or arrays: extension_id, package_id, type, folder, element, enabled, manifest_cache
+     * @param   array  $found  From match: these are not repeated
+     *
+     * @return  array  ['found' => id => ['element', 'type', 'folder', 'version', 'enabled', 'package', 'discovered'],
+     *                  'truncated' => bool] with at most MAX_ENTRIES entries
+     */
+    public static function discovered(array $rows, array $found): array {
+        $rows = array_map(static fn($row) => (array) $row, $rows);
+        $packages = [];
+        foreach ($rows as $row) {
+            if (strtolower((string) ($row['type'] ?? '')) === 'package' && self::isRamblers('package', (string) ($row['element'] ?? ''))) {
+                $packages[(int) $row['extension_id']] = strtolower((string) $row['element']);
+            }
+        }
+
+        $discovered = [];
+        $truncated = false;
+        foreach ($rows as $row) {
+            $type = strtolower((string) ($row['type'] ?? ''));
+            $element = strtolower((string) ($row['element'] ?? ''));
+            $folder = $type === 'plugin' ? strtolower((string) ($row['folder'] ?? '')) : '';
+            $package = $packages[(int) ($row['package_id'] ?? 0)] ?? null;
+            if (!in_array($type, self::TYPES, true) || $element === '' || ($package === null && !self::isRamblers($type, $element))) {
+                continue;
+            }
+            $id = self::id($type, $folder, $element);
+            if (isset($found[$id]) || isset($discovered[$id])) {
+                continue;
+            }
+            if (count($discovered) >= self::MAX_ENTRIES) {
+                $truncated = true;
+                break;
+            }
+            $manifest = json_decode((string) ($row['manifest_cache'] ?? ''), true);
+            $discovered[$id] = [
+                'element' => $element,
+                'type' => $type,
+                'folder' => $folder !== '' ? $folder : null,
+                'version' => is_array($manifest) && isset($manifest['version']) ? (string) $manifest['version'] : null,
+                'enabled' => (int) ($row['enabled'] ?? 0),
+                'package' => $package,
+                'discovered' => true,
+            ];
+        }
+        ksort($discovered);
+
+        return ['found' => $discovered, 'truncated' => $truncated];
+    }
+
+    /** Reads the Ramblers extensions installed, for discovered */
+    public static function discover(DatabaseInterface $db, array $found): array {
+        $packages = $db->getQuery(true)
+                ->select($db->quoteName('p.extension_id'))
+                ->from($db->quoteName('#__extensions', 'p'))
+                ->where($db->quoteName('p.type') . " = 'package'")
+                ->where($db->quoteName('p.element') . " LIKE 'pkg\\_ra\\_%'");
+        $query = $db->getQuery(true)
+                ->select($db->quoteName(['extension_id', 'package_id', 'type', 'folder', 'element', 'enabled', 'manifest_cache']))
+                ->from($db->quoteName('#__extensions'))
+                ->where('(' . implode(' OR ', [
+                            '(' . $db->quoteName('type') . " = 'component' AND " . $db->quoteName('element') . " LIKE 'com\\_ra\\_%')",
+                            '(' . $db->quoteName('type') . " = 'package' AND " . $db->quoteName('element') . " LIKE 'pkg\\_ra\\_%')",
+                            '(' . $db->quoteName('type') . " = 'module' AND " . $db->quoteName('element') . " LIKE 'mod\\_ra\\_%')",
+                            '(' . $db->quoteName('type') . " = 'plugin' AND (" . $db->quoteName('element') . " LIKE 'ra\\_%' OR "
+                            . $db->quoteName('element') . " LIKE 'ramblers%'))",
+                            $db->quoteName('package_id') . ' IN (' . $packages . ')',
+                        ]) . ')')
+                ->order($db->quoteName('extension_id'));
+
+        return self::discovered((array) $db->setQuery($query)->loadObjectList(), $found);
     }
 
     /** The version of an installed extension, from its manifest_cache, or '' if it isn't installed. */

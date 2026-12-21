@@ -18,6 +18,7 @@
  * 07/12/26 CB Events: List of Profiles, if RA MailMan not active (access decided by RA Events)
  * 07/12/26 CB System Tools: link to Walk Notifiers
  * 19/12/26 Claude RA Development: Builds removed (retired in RA Develop 2.0.5); its reports are under Reports
+ * 21/12/26 Claude RA Development: Product scans (moved from RA Develop's Reports, as it runs scans rather than reporting)
  */
 // No direct access
 \defined('_JEXEC') or die;
@@ -306,6 +307,7 @@ if (ComponentHelper::isEnabled('com_ra_develop', true)) {
         ['label' => 'Products', 'url' => 'index.php?option=com_ra_develop&view=products'],
         ['label' => 'Extension Types', 'url' => 'index.php?option=com_ra_develop&view=extension_types'],
         ['label' => 'Extensions', 'url' => 'index.php?option=com_ra_develop&view=extensions'],
+        ['label' => 'Product scans', 'url' => 'index.php?option=com_ra_develop&view=scans'],
         ['label' => 'Reports', 'url' => 'index.php?option=com_ra_develop&view=reports'],
     ];
 
