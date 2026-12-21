@@ -3,6 +3,16 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.12</version>
+        <date>2026-12-21</date>
+        <note>
+            <item><![CDATA[Installing or updating shows one line for each extension in the package (installed at, updated from and to, or unchanged at a version) instead of several progress messages from each installer script. Warnings, database changes and other actions taken are still reported]]></item>
+            <item><![CDATA[RA Profile plugin 1.0.17: its installer script is removed. The package now creates placeholder profiles for existing users only when the plugin is first installed, and reports only when some are created]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.11</version>
         <date>2026-12-20</date>
         <note>
