@@ -1,8 +1,8 @@
 # Product scan: design and project plan
 
-*RA Tools / RA Develop · Revision 7, 16 December 2026: product_id is the only link between a product and its extensions (section 3.1); the ra-tools inventory endpoint and scan user are built (sections 3.2 and 3.3); the public software catalogue, the report Extensions and versions and the API self-test (section 3.7)*
+*RA Tools / RA Develop · Revision 8, 20 December 2026: new Phase 5, monitoring (section 3.8): the batch scan as a Joomla scheduled task, enabled state, discovery of unlisted extensions, an exceptions report, and checking the remote sites' batch jobs. Rollout and Hardening become Phases 6 and 7. Revision 7 (16 December 2026): product_id is the only link between a product and its extensions (section 3.1); the ra-tools inventory endpoint and scan user are built (sections 3.2 and 3.3); the public software catalogue, the report Extensions and versions and the API self-test (section 3.7)*
 
-**Summary:** A nightly cron job on ramblers.tools sends each of the ~15 remote sites the list of extensions it tracks. The list comes from `ra_extensions` and covers active extensions of active products with a public repository. Each site replies with the version it has installed of each one, and the master replaces that site's rows in `ra_product_usage`. A product's version is the version of its package or, if it has none, of its single component. The remote side is one new read-only API endpoint in **ra-tools**, which every site already has. ra-tools also creates the API user the master needs. The master side is a console command in **RA Develop**, built the same way as `ra_events:eventscopy`. Manual editing of product usage will be deprecated.
+**Summary:** A nightly cron job on ramblers.tools sends each of the ~15 remote sites the list of extensions it tracks. The list comes from `ra_extensions` and covers active extensions of active products with a public repository. Each site replies with the version it has installed of each one, and the master replaces that site's rows in `ra_product_usage`. A product's version is the version of its package or, if it has none, of its single component. The remote side is one new read-only API endpoint in **ra-tools**, which every site already has. ra-tools also creates the API user the master needs. The master side is in **RA Develop**: Run now in the admin screens, and a Joomla scheduled task for the nightly run (section 3.8.1). Manual editing of product usage will be deprecated.
 
 ## Contents
 
@@ -136,6 +136,8 @@ Response (sample; the values are illustrative):
 }
 ```
 
+**Discovery** (from RA Tools 4.7.11). With `filter[discover]=ra` the reply also lists every Ramblers extension installed that wasn't asked for, with `"discovered": true` and `"package"` (the Ramblers package it belongs to, or null). `meta.discovered` gives how many, and `meta.discover_truncated` whether the list stopped at 200. See section 3.8.3.
+
 `app_users` (from RA Tools 4.7.10) is how many members use the Ramblers Tools app on the site: distinct, unblocked users with an app sign-in that isn't revoked and was used, or made, in the last 90 days. It is a count only. It is `null` if the site can't read it. RA Develop 2.1.1 stores it in `ra_product_scans.app_users` and shows it as the App column in Product usage.
 
 ### 3.3 API user, created by ra-tools
@@ -153,6 +155,8 @@ The user creation, group, ACL and token code goes in one helper, used by both th
 *Found in the first live test (NS03, 4.6.3):* Joomla 5.4.11 and later also refuse any API route that needs a token, with HTTP 403 "Access Denied", unless the user has "Access Web Services" (`core.api`) on the route's component. From the next release, the helper also gives the scan group `core.api` on RA Tools only, never site-wide: site-wide it would open the users and content APIs too. `access.xml` now lists the action, so it can be seen and set in the RA Tools permissions. Sites already set up need "Set up the scan user" once more after updating.
 
 ### 3.4 Scanner, in RA Develop on ramblers.tools
+
+*Revision 8: built in RA Develop 2.1.0 as `ProductScanHelper`, run by Run now. The batch run becomes a Joomla scheduled task rather than a console command (section 3.8.1). The steps below are unchanged.*
 
 A new console plugin in ra-develop adds the command `ra_develop:productscan`, modelled on `EventscopyCommand`. The scan frequency is deferred (decision 5). Nightly is the working assumption, for example:
 
@@ -221,6 +225,79 @@ Every site can see the complete list of software that ramblers.tools makes publi
 
 **RA Develop's part (Phase 4).** The scan command writes the catalogue to `media/com_ra_develop/catalogue.json` after building the scan list. It uses the same query, the main extensions it has already found, and the latest releases from `DevelopHelper::getLatest`. Writing it on every run keeps it as up to date as the scan.
 
+### 3.8 Monitoring (Phase 5)
+
+Run now works. The next step is to run the scan unattended, and to watch three things on each remote site:
+
+1. which `com_ra_*` components are installed, and whether each is enabled;
+2. for every other extension (plugins, modules and so on), its version and whether it is enabled;
+3. whether the site's batch jobs are actually running.
+
+#### 3.8.1 The batch scan: a Joomla scheduled task
+
+The nightly scan becomes a **Joomla scheduled task** rather than a console command run directly from cron.
+
+- A task plugin, `plg_task_ra_develop`, offers one routine, "Product scan", which calls `ProductScanHelper::run()`: the same code as Run now. It returns a failure status if any site failed.
+- Joomla keeps the run history itself in `#__scheduler_tasks`: last run, next due, last exit code, times run and times failed. The task can also be run by hand from System → Scheduled Tasks.
+- The schedule is set in the task, not in cron (decision 5 still stands: nightly is the working assumption).
+- ramblers.tools triggers due tasks with **one cron line**, for example every five minutes:
+  ```
+  */5 * * * * php /path/to/site/cli/joomla.php scheduler:run
+  ```
+  The "lazy scheduler", which runs tasks during visitors' page requests, is not used: it depends on traffic and a scan of every site can take several minutes.
+- **Packaging.** RA Develop is a single component today. Adding the plugin means building `pkg_ra_develop` (component and task plugin), with the update server changed to the package.
+- `scans.run` records who ran a scan in `created_by`. A scheduled run has no user, so it records 0, shown as "Scheduled".
+
+#### 3.8.2 Enabled state
+
+The enabled flag is already collected for every reported extension (`ra_product_usage_extensions.enabled`), but nothing shows it, and the product-level flag is misleading:
+
+- `ra_product_usage.enabled` is taken from the product's main extension, which is usually its package. A package is effectively always enabled; what matters is the **component**. The product's enabled flag should come from its component (or, for a product with no component, its package).
+- **Product usage** shows a disabled component clearly, for example a red "off" after the version, with a title explaining it.
+- The extension detail view (Phase 4, still to do) shows each extension's version and enabled state for one site.
+
+#### 3.8.3 Discovery: extensions not in the catalogue
+
+The inventory only answers for the extensions the master asks about: the 35 in the catalogue. An installed `com_ra_*` component that isn't in the catalogue, or an extra plugin of a known product, is invisible.
+
+- **ra-tools.** The inventory endpoint gets a discovery option, `filter[discover]=ra`. With it, the reply adds every installed extension that is either
+  - a component named `com_ra_*` or a package named `pkg_ra_*`, or
+  - part of one of those packages (Joomla's `#__extensions.package_id`).
+
+  This catches plugins whose names don't follow a pattern, such as `ramblerswalks`. Still read only, still versions and enabled flags only. The 200-extension limit applies to the whole reply.
+- **RA Develop.** The scanner asks for discovery. Reported extensions that match the catalogue are handled as now. A site that doesn't do discovery keeps the unlisted extensions recorded before. The rest are stored in a new table, `ra_unlisted_extensions`, replaced on each successful scan, and listed as "not in catalogue". Adding one to the catalogue (a row in `ra_extensions`) brings it into the normal scan.
+- A site whose RA Tools predates discovery ignores the unknown filter and simply returns the normal reply.
+
+#### 3.8.4 Exceptions report
+
+A new report under RA Develop → Reports lists only what needs attention, site by site:
+
+- a component or extension that is **disabled**;
+- an extension of an installed product that is **missing**, for example a product's webservices plugin, without which its API fails;
+- a version **behind the latest release**: the scan looks up each product's latest full GitHub release at most daily and keeps it in `ra_products`. Private repositories, and those with no full release yet, have no latest version and are never flagged;
+- a component installed **without its package** (`without_package`);
+- an extension **not in the catalogue** (section 3.8.3);
+- a site whose last successful scan is **older than 7 days**;
+- from section 3.8.5: a batch task that is **overdue, failing, disabled or missing**.
+
+The report is also the natural content for an optional e-mail after the nightly scan, sent only when something has changed.
+
+#### 3.8.5 The remote sites' batch jobs
+
+**Today this can't be monitored.** The remote sites run console commands from cron: `ra_tools:housekeeping`, `ra_tools:walksnotify`, `ra_mailman:sendemails`, `ra_mailman:renewals`, `ra_events:sendemails`, `ra_events:eventscopy`, `ra_members:loadusers`, `ramblerswalks:walksload`, `ramblerswalks:walkslist` and `ra_delivery:pollactivity`. Joomla records nothing about a console command run from cron. Only `loadusers`, `eventscopy` and `walksload` write to `ra_logfile`, and housekeeping deletes log rows after 90 days.
+
+**As Joomla scheduled tasks it can.** `#__scheduler_tasks` holds, for each task: its routine (`type`), title, state (enabled, disabled or trashed), `last_execution`, `next_execution`, `last_exit_code`, `times_executed` and `times_failed`.
+
+- **Each product** adds a task routine to its existing console plugin (or a new task plugin) that calls the same code as its console command. The console commands stay, so current cron lines keep working while each site moves over.
+- **Each site** then replaces its separate cron lines with the single `scheduler:run` line and creates the tasks with their schedules.
+- **ra-tools inventory** adds `meta.tasks`: for each task whose routine belongs to a Ramblers product (routine ids start with the product's prefix, for example `ra_mailman.`), the routine, title, state, last and next run, last exit code, times run and times failed. Nothing about members.
+- **RA Develop** stores them per scan in a new table, `ra_site_tasks`, and flags:
+  - **overdue:** `next_execution` more than an allowed margin in the past. If every task on a site is overdue, the site's cron line isn't running at all;
+  - **failing:** `last_exit_code` not 0, or `times_failed` rising between scans;
+  - **disabled or missing:** an installed product's expected routine has no enabled task. The expected routines are listed per product in a new table, `ra_product_tasks` (`product_id`, `routine`, `title`, `required`).
+- A long job started by cron still runs in PHP's CLI, so jobs like `sendemails` keep their current time limits. Sites must use the cron trigger, not the lazy scheduler; the rollout notes say so.
+- Until a product has a task routine, its jobs remain unmonitored. As an interim, its console command could write a "last run" row to `ra_logfile`, and the inventory could report the latest per command, but this is not worth doing for products about to move.
+
 ## 4. Data model
 
 | Table | Repository | Change | Purpose |
@@ -230,7 +307,10 @@ Every site can see the complete list of software that ramblers.tools makes publi
 | `ra_extension_types` | ra-develop | Add `joomla_type` VARCHAR(20) and `folder` VARCHAR(50). Add a 'Package' row. | Maps each type to Joomla's `#__extensions.type` and `folder`, so remote lookups are exact. |
 | `ra_product_usage` | ra-develop | Add `installed_version` VARCHAR(20), `enabled` TINYINT, `last_seen` DATETIME, `api_site_id` INT | One row per product per organisation, with the version of the product's main extension. Rows for in-scope products are rewritten by each successful scan. |
 | `ra_product_usage_extensions` (**new**) | ra-develop | `id`, `usage_id`, `extension_id` (→ `ra_extensions.id`), `version`, `enabled` | Every scanned extension of that product on that site. |
-| `ra_product_scans` (**new**) | ra-develop | `id`, `api_site_id`, `organisation_code`, `started`, `http_code`, `status`, `extensions_requested`, `extensions_found`, `joomla_version`, `php_version`, `app_users`, `message`, `inventory` (JSON) | One row per site per run. Shows when each site was last reached, why a scan failed, and what it reported. |
+| `ra_product_scans` (**new**) | ra-develop | `id`, `api_site_id`, `organisation_code`, `started`, `http_code`, `status`, `extensions_requested`, `requested` (the ids asked for, 2.2.0), `extensions_found`, `joomla_version`, `php_version`, `app_users`, `message`, `inventory` (JSON) | One row per site per run. Shows when each site was last reached, why a scan failed, and what it reported. Listed in RA Develop's Scan history report (2.2.0), with a Scan detail page per scan that shows each extension asked for as OK, disabled, missing, package not installed, left over or not installed. `ra_tools:housekeeping` (plugin 1.3.2) deletes rows older than 90 days. |
+| `ra_unlisted_extensions` (**new**, Phase 5) | ra-develop | `id`, `organisation_code`, `api_site_id`, `type`, `folder`, `element`, `version`, `enabled`, `package_element`, `last_seen` | Extensions a site reported through discovery that aren't in the catalogue (section 3.8.3). Replaced on each successful scan. |
+| `ra_product_tasks` (**new**, Phase 5) | ra-develop | `id`, `product_id`, `routine`, `title`, `required` TINYINT | The scheduled-task routines each product provides, and whether a site with the product must have one enabled (section 3.8.5). |
+| `ra_site_tasks` (**new**, Phase 5) | ra-develop | `id`, `scan_id`, `organisation_code`, `routine`, `title`, `state`, `last_execution`, `next_execution`, `last_exit_code`, `times_executed`, `times_failed` | The RA scheduled tasks each site reported in its latest scans (section 3.8.5). |
 | `ra_api_sites` | ra-tools | No schema change. New `sub_system` value 'RA Develop'. | One row per remote site, holding the token for that site's scan user. |
 
 Every schema change goes in a new update file in `sql/updates`, named for the next com_ra_develop version. The manifest is at 2.0.5, and update files exist for 0.3.0, 2.0.4 and 2.0.5, so the next is 2.0.6 or later. Existing installations, including ramblers.tools, only receive new columns and tables through these files.
@@ -254,9 +334,10 @@ ra-tools has to be released and installed on each site before that site can be s
 | 1 · Data model | ra-develop | Add the SQL update file covering `public_repo`, the `ra_extension_types` mapping columns, the Package type, the usage columns, `ra_product_usage_extensions` and `ra_product_scans`. Fill in `ra_extensions` for every in-scope product, including packages and plugins, so that each has one package or a single component. Update the Table and Form classes. *Done in 2.1.0* (`sql/updates/2.1.0.sql`): the extension rows come from `docs/catalogue.json`, existing rows are moved to the right product, and rows named `plg_...` (never a real element) are unpublished. Also adds `ra_product_usage.without_package`. | S | 0 |
 | 2 · Remote endpoint | ra-tools | Build `InventoryController`, `InventoryModel`, the JSON:API view and the route. Filter by the requested list. Add the ACL check and tests. Make the JsonHelper changes. | M | None |
 | 3 · Scan user | ra-tools | Write the shared helper that creates the group, user and token. Call it from the `script.php` install step. Add the `ra_tools:scanuser` console command and the "Product scan token" admin view. *Added:* the report Extensions and versions from the software catalogue, and the API self-test (section 3.7). Release Phases 2 and 3 together in `pkg_ra_tools`. | M | None |
-| 4 · Scanner and screens | ra-develop | Build the console plugin and `ra_develop:productscan`: scan list query with the main-extension check, validation, replacing in-scope rows, scan log, `--site` option and exit codes. Write the software catalogue (section 3.7) on each run. Show versions in the matrix, add the extension detail and scan log views, and retire manual editing. *Done in RA Develop 2.1.0:* `ProductScanHelper` (scan list with the main-extension check, validation, replacing in-scope rows, scan log), the Product scans view with Run now and Scan all sites, versions in the matrix, and Joomla type and folder on Extension types; RA Tools 4.7.9 adds Run now to API sites. *Still to do:* the console plugin and `ra_develop:productscan` for cron (RA Develop is a single component, so this needs a package), writing the catalogue, the extension detail view, and retiring manual editing. | M–L | 1, 2 |
-| 5 · Rollout | Sites | Upload `docs/catalogue.json` to ramblers.tools, unless Phase 4 already writes it. Pilot on ramblers.tools itself and two remote sites. Then for each site: update ra-tools, run `ra_tools:scanuser` (new installations get the user automatically), check `default_group`, use "Test the API", and paste the token into the master's `ra_api_sites`. A site on a subdomain, such as test.ramblers.tools, needs its own valid HTTPS certificate. Add the cron job once the schedule is decided. | S per site | 2, 3, 4 |
-| 6 · Hardening | ra-develop | Document operation, token rotation and how to add a product to the scan. | S | 4 |
+| 4 · Scanner and screens | ra-develop | Build the console plugin and `ra_develop:productscan`: scan list query with the main-extension check, validation, replacing in-scope rows, scan log, `--site` option and exit codes. Write the software catalogue (section 3.7) on each run. Show versions in the matrix, add the extension detail and scan log views, and retire manual editing. *Done in RA Develop 2.1.0:* `ProductScanHelper` (scan list with the main-extension check, validation, replacing in-scope rows, scan log), the Product scans view with Run now and Scan all sites, versions in the matrix, and Joomla type and folder on Extension types; RA Tools 4.7.9 adds Run now to API sites. *Still to do:* writing the catalogue, the extension detail view, and retiring manual editing. The batch run moves to Phase 5, as a scheduled task instead of `ra_develop:productscan`. *RA Develop 2.1.1 / RA Tools 4.7.10:* the App column (members using the Ramblers Tools app). | M–L | 1, 2 |
+| 5 · Monitoring | ra-develop, ra-tools, each product | Section 3.8, in this order. **a.** Build `pkg_ra_develop` with `plg_task_ra_develop` and its Product scan routine; one `scheduler:run` cron line on ramblers.tools (3.8.1). **b.** Take the product's enabled flag from its component, and show disabled components and extensions (3.8.2). **c.** Discovery in the inventory (ra-tools) and `ra_unlisted_extensions` (ra-develop) (3.8.3), then the exceptions report (3.8.4). **d.** Task routines product by product, RA Tools first, then RA MailMan, RA Events, RA Members, Ramblers Walks and RA Delivery; `meta.tasks` in the inventory, `ra_product_tasks` and `ra_site_tasks`, and the overdue / failing flags (3.8.5). a and b need only RA Develop; c and d need RA Tools releases on each site. *Done in RA Develop 2.2.0:* a: `pkg_ra_develop` with `plg_task_ra_develop` (routine `ra_develop.productscan`), the GitHub workflows build the package, and Product scans shows the scheduled task's last and next runs; b: the product's enabled flag comes from its component, and Product usage marks a disabled component "off" and counts disabled extensions. *c done in RA Tools 4.7.11 and RA Develop 2.2.0:* discovery, `ra_unlisted_extensions`, each product's latest GitHub release kept in `ra_products` (`latest_version`, `latest_published`, `latest_checked`), and the Exceptions report under Reports. | a S, b S, c M, d M plus S per product | 4 |
+| 6 · Rollout | Sites | Upload `docs/catalogue.json` to ramblers.tools, unless Phase 4 already writes it. Pilot on ramblers.tools itself and two remote sites. Then for each site: update ra-tools, run `ra_tools:scanuser` (new installations get the user automatically), check `default_group`, use "Test the API", and paste the token into the master's `ra_api_sites`. A site on a subdomain, such as test.ramblers.tools, needs its own valid HTTPS certificate. Add the `scheduler:run` cron line on ramblers.tools and create the Product scan task (Phase 5a). As products gain task routines (Phase 5d), each site replaces its cron lines with one `scheduler:run` line and creates its tasks. | S per site | 2, 3, 4 |
+| 7 · Hardening | ra-develop | Document operation, token rotation, how to add a product to the scan, and how to add a product's task routines to the monitoring. | S | 4, 5 |
 
 *S is a day or two, M is roughly a week. These are rough sizes for review, not commitments.*
 
@@ -267,6 +348,8 @@ ra-tools has to be released and installed on each site before that site can be s
 - Adding or removing a product or extension from the scan only needs a change to `ra_products` or `ra_extensions`.
 - `ra_product_usage` is no longer edited by hand for products in scope.
 - No remote site holds a credential for ramblers.tools.
+- The scan runs unattended as a scheduled task, and its history is visible in Joomla.
+- For each site, the exceptions report shows disabled, missing, outdated and unlisted extensions, and RA batch tasks that are overdue, failing, disabled or missing.
 
 ## 7. Prerequisites: issues found in the current code
 
@@ -286,6 +369,9 @@ ra-tools has to be released and installed on each site before that site can be s
 1. **Scan frequency** (decision 5, deferred). Nightly is the working assumption.
 2. **Products installed without their package.** The report counts a product as installed when its component is there but its package isn't (section 3.7). Step 7 of the scanner (section 3.4) says such a product isn't installed. The two should agree. The recommendation is that the scanner does the same as the report, recording the component's version and marking the row. *Done in RA Develop 2.1.0:* the row is marked with `without_package`, and the matrix shows it with *.
 3. **RA Tweaks and RA Walks Notifier.** Their GitHub repositories (`ra_tweaks`, `ra_walks_notifier`) are public, but the seed has `public_repo = 0` and repository names `ra-tweaks` and `ra-walks`. Decide whether they are in scope. If they are, correct the names and `public_repo`, and add them to the catalogue.
+
+4. **Overdue margin for remote tasks** (Phase 5d). How late a task may be before it is flagged, for example the task's own interval plus 2 hours, or a fixed 26 hours for daily tasks.
+5. **Exceptions e-mail** (Phase 5c). Whether the nightly scan e-mails the exceptions report, to whom, and whether only when something has changed.
 
 ---
 

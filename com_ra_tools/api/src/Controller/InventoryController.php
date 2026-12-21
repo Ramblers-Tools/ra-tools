@@ -13,7 +13,8 @@
  * which super users always have.
  *
  * 16/12/26 CB Created
- * 20/12/26 Claude meta includes app_users, the number of members using the Ramblers Tools app (a count only)
+ * 20/12/26 Claude meta includes app_users, the number of members using the Ramblers Tools app (a count only);
+ *          filter[discover]=ra adds every Ramblers extension installed, marked discovered (product-scan-plan.md, 3.8.3)
  */
 
 namespace Ramblers\Component\Ra_tools\Api\Controller;
@@ -48,10 +49,15 @@ class InventoryController extends BaseController {
         } catch (InvalidArgumentException $e) {
             $this->send(400, InventoryHelper::error(400, $e->getMessage()));
         }
+        $discover = strtolower(trim((string) ($filter['discover'] ?? '')));
+        if ($discover !== '' && $discover !== InventoryHelper::DISCOVER_RA) {
+            $this->send(400, InventoryHelper::error(400, 'filter[discover] may only be ' . InventoryHelper::DISCOVER_RA));
+        }
 
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         try {
             $found = InventoryHelper::lookup($db, $wanted);
+            $discovered = $discover !== '' ? InventoryHelper::discover($db, $found) : null;
             $raTools = InventoryHelper::installedVersion($db, 'package', 'pkg_ra_tools');
             if ($raTools === '') {
                 $raTools = InventoryHelper::installedVersion($db, 'component', 'com_ra_tools');
@@ -73,6 +79,12 @@ class InventoryController extends BaseController {
             'requested' => count($wanted),
             'generated' => gmdate('Y-m-d\TH:i:sP'),
         ];
+
+        if ($discovered !== null) {
+            $meta['discovered'] = count($discovered['found']);
+            $meta['discover_truncated'] = $discovered['truncated'];
+            $found += $discovered['found'];
+        }
 
         $this->send(200, InventoryHelper::document($found, $meta));
     }

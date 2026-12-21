@@ -5,6 +5,7 @@
  * This command handles routine housekeeping tasks for RA Tools, such as
  * removing expired log and booking guest records.
  * 09/11/26 CB Created
+ * 21/12/26 Claude also deletes RA Develop product scans older than 90 days, where RA Develop is installed
 */
 namespace Ramblers\Plugin\Console\Ra_housekeeping\Command;
 
@@ -25,7 +26,7 @@ final class HousekeepingCommand extends AbstractCommand
 
     protected function configure(): void
     {
-        $this->setDescription('Remove expired RA Tools log and booking guest records.');
+        $this->setDescription('Remove expired RA Tools log and booking guest records, and old RA Develop product scans.');
         $this->setHelp('Runs routine housekeeping for RA Tools data.');
     }
 
@@ -49,6 +50,8 @@ final class HousekeepingCommand extends AbstractCommand
         $this->sendMessage(sprintf('Deleted %d log record(s) older than 90 days.', $deletedLogs), $io);
         $io->text(sprintf('Deleted %d log record(s) older than 90 days.', $deletedLogs));
 
+        $this->deleteOldScans($db, $io);
+
         if (!$this->isEventsComponentInstalled($db)) {
             $io->text('com_ra_events is not installed; booking guest cleanup skipped.');
 
@@ -71,6 +74,28 @@ final class HousekeepingCommand extends AbstractCommand
         $this->sendMessage(sprintf('Deleted %d expired booking guest record(s).', $deletedGuests), $io);
 
         return 0;
+    }
+
+    /**
+     * RA Develop (only on the central site) keeps a row for every product scan of every site, and a scheduled
+     * scan adds them quickly: delete those older than 90 days. ra_product_usage holds what each site has
+     * installed and does not depend on these rows. started is stored in UTC, so the cutoff is too
+     */
+    private function deleteOldScans(DatabaseInterface $db, SymfonyStyle $io): void
+    {
+        $scansTable = strtolower($db->replacePrefix('#__ra_product_scans'));
+        if (!in_array($scansTable, array_map('strtolower', $db->getTableList()), true)) {
+            $io->text('RA Develop is not installed; product scan cleanup skipped.');
+
+            return;
+        }
+
+        $cutoffSql = Factory::getDate('now')->modify('-90 days')->toSql();
+        $scanQuery = $db->getQuery(true)
+            ->delete($db->quoteName('#__ra_product_scans'))
+            ->where($db->quoteName('started') . ' < ' . $db->quote($cutoffSql));
+        $db->setQuery($scanQuery)->execute();
+        $this->sendMessage(sprintf('Deleted %d product scan record(s) older than 90 days.', $db->getAffectedRows()), $io);
     }
 
     private function isEventsComponentInstalled(DatabaseInterface $db): bool

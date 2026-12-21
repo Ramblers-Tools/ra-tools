@@ -77,4 +77,30 @@ $error = InventoryHelper::error(403, 'No');
 check($error['errors'][0]['status'] === '403' && $error['errors'][0]['code'] === 403 && $error['errors'][0]['title'] === 'No',
         'an error has status, code and title, as JsonHelper::getRemoteData expects');
 
+// Discovery (filter[discover]=ra)
+check(InventoryHelper::isRamblers('component', 'com_ra_walks') && !InventoryHelper::isRamblers('component', 'com_content'), 'com_ra_* is Ramblers, com_content is not');
+check(InventoryHelper::isRamblers('plugin', 'ramblerswalks') && InventoryHelper::isRamblers('plugin', 'ra_events'), 'plugins ra_* and ramblers* are Ramblers');
+check(!InventoryHelper::isRamblers('plugin', 'radical') && !InventoryHelper::isRamblers('library', 'ra_x'), 'radical and libraries are not');
+$rows = [
+    ['extension_id' => 10, 'package_id' => 0, 'type' => 'package', 'folder' => '', 'element' => 'pkg_ra_events', 'enabled' => 1, 'manifest_cache' => '{"version":"2.3.1"}'],
+    ['extension_id' => 11, 'package_id' => 10, 'type' => 'component', 'folder' => '', 'element' => 'com_ra_events', 'enabled' => 1, 'manifest_cache' => '{"version":"2.3.1"}'],
+    ['extension_id' => 12, 'package_id' => 10, 'type' => 'plugin', 'folder' => 'webservices', 'element' => 'events', 'enabled' => 0, 'manifest_cache' => '{"version":"1.0"}'],
+    ['extension_id' => 13, 'package_id' => 0, 'type' => 'component', 'folder' => '', 'element' => 'com_ra_walks', 'enabled' => 0, 'manifest_cache' => '{"version":"0.9"}'],
+    ['extension_id' => 14, 'package_id' => 0, 'type' => 'component', 'folder' => '', 'element' => 'com_ra_walks', 'enabled' => 0, 'manifest_cache' => '{"version":"0.9"}'],
+    ['extension_id' => 15, 'package_id' => 20, 'type' => 'plugin', 'folder' => 'system', 'element' => 'jce', 'enabled' => 1, 'manifest_cache' => '{}'],
+    ['extension_id' => 16, 'package_id' => 0, 'type' => 'plugin', 'folder' => 'console', 'element' => 'ramblerswalks', 'enabled' => 1, 'manifest_cache' => '{"version":"1.0.5"}'],
+];
+$alreadyFound = ['package:pkg_ra_events' => ['version' => '2.3.1']];
+$disc = InventoryHelper::discovered($rows, $alreadyFound);
+check(array_keys($disc['found']) === ['component:com_ra_events', 'component:com_ra_walks', 'plugin.console:ramblerswalks', 'plugin.webservices:events'], 'discovers Ramblers names and package members, once each, not what was found');
+check($disc['found']['plugin.webservices:events']['package'] === 'pkg_ra_events' && $disc['found']['plugin.webservices:events']['enabled'] === 0, 'a package member names its package, with its enabled flag');
+check($disc['found']['component:com_ra_walks']['package'] === null && $disc['found']['component:com_ra_walks']['version'] === '0.9', 'a lone component has no package');
+check($disc['found']['component:com_ra_walks']['discovered'] === true && $disc['truncated'] === false, 'marked discovered, not truncated');
+$many = [];
+for ($i = 1; $i <= InventoryHelper::MAX_ENTRIES + 5; $i++) {
+    $many[] = ['extension_id' => $i, 'package_id' => 0, 'type' => 'module', 'folder' => '', 'element' => 'mod_ra_' . $i, 'enabled' => 1, 'manifest_cache' => ''];
+}
+$capped = InventoryHelper::discovered($many, []);
+check(count($capped['found']) === InventoryHelper::MAX_ENTRIES && $capped['truncated'] === true, 'discovery is capped and says so');
+
 echo "All inventory checks passed\n";

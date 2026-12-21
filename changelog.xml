@@ -3,6 +3,17 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.11</version>
+        <date>2026-12-20</date>
+        <note>
+            <item><![CDATA[Product scan: when ramblers.tools asks (filter[discover]=ra), the inventory also lists every Ramblers extension installed, with its version and whether it is enabled, so components and plugins missing from the catalogue can be seen. These are extensions named com_ra_*, pkg_ra_*, mod_ra_*, ra_* or ramblers*, and everything installed by a Ramblers package. Still read only, and nothing about members]]></item>
+            <item><![CDATA[Dashboard, RA Development: Product scans (where scans are run and the scheduled scan is checked) is now on the tile, moved from RA Develop's Reports, which has Scan history instead (needs RA Develop 2.2.0)]]></item>
+            <item><![CDATA[Housekeeping (ra_tools:housekeeping, plugin 1.3.2): where RA Develop is installed, also deletes product scan records older than 90 days. What each site has installed is kept]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.10</version>
         <date>2026-12-20</date>
         <note>
