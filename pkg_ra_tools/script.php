@@ -7,6 +7,11 @@
  * 
  * 28/11/26 CB postflight: delete redundant site/tmpl/emailform/default.xml
  * 15/12/26 CB postflight: replace console plugin ra_houskeeping with ra_housekeeping
+ * 21/12/26 Claude fewer messages: one line per extension in the package (installed, updated from/to,
+ *          or unchanged), from versions read in preflight and again in postflight; routine
+ *          progress messages removed, warnings and actions taken kept
+ *          postflight: placeholder profiles for existing users when the RA Profile plugin is first
+ *          installed (moved from the plugin's own installer script, now deleted)
  */
 \defined('_JEXEC') or die;
 
@@ -18,6 +23,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
+use Ramblers\Component\Ra_tools\Site\Helpers\PersonHelper;
 
 class Pkg_Ra_toolsInstallerScript {
 
@@ -32,6 +38,8 @@ class Pkg_Ra_toolsInstallerScript {
     private $db;
     private $versionCache = [];
     private $dbVersionCache = [];
+    /** @var array  name => version of the package and each extension in it, read in preflight */
+    private $versionsBefore = [];
 
     private function message(string $message, string $type = 'message'): void {
         Factory::getApplication()->enqueueMessage($message, $type);
@@ -50,6 +58,75 @@ class Pkg_Ra_toolsInstallerScript {
         $out .= $text;
         $out .= "</a>";
         return $out;
+    }
+
+    /**
+     * The package and each extension it installs, with the version Joomla has recorded for it
+     * (null if it isn't installed). Names as in the package manifest: com_ra_tools, mod_ra_facebook,
+     * plg_system_ra_tools, tpl_ra_tools_admin.
+     *
+     * @return  array  name => version|null, the package first
+     */
+    private function packageVersions($parent): array {
+        $versions = ['pkg_ra_tools' => $this->extensionVersion('package', '', 'pkg_ra_tools')];
+        $manifest = method_exists($parent, 'getManifest') ? $parent->getManifest() : null;
+        if (!$manifest instanceof \SimpleXMLElement || !isset($manifest->files->file)) {
+            return $versions;
+        }
+        foreach ($manifest->files->file as $file) {
+            $type = (string) $file['type'];
+            $id = (string) $file['id'];
+            $folder = (string) $file['group'];
+            $element = $id;
+            $name = $id;
+            if ($type === 'plugin') {
+                // plg_system_ra_tools and plg_ra_housekeeping are elements ra_tools and ra_housekeeping
+                $element = preg_replace('/^plg_(' . preg_quote($folder, '/') . '_)?/', '', $id);
+            } elseif ($type === 'template') {
+                $name = 'tpl_' . $id;
+            }
+            $versions[$name] = $this->extensionVersion($type, $folder, $element);
+        }
+
+        return $versions;
+    }
+
+    /** The version in an extension's manifest cache, or null if it isn't installed */
+    private function extensionVersion(string $type, string $folder, string $element): ?string {
+        $db = $this->getDatabase();
+        $query = $db->getQuery(true)
+                ->select($db->quoteName('manifest_cache'))
+                ->from($db->quoteName('#__extensions'))
+                ->where($db->quoteName('type') . ' = :type')
+                ->where($db->quoteName('element') . ' = :element')
+                ->bind(':type', $type, ParameterType::STRING)
+                ->bind(':element', $element, ParameterType::STRING);
+        if ($type === 'plugin') {
+            $query->where($db->quoteName('folder') . ' = :folder')->bind(':folder', $folder, ParameterType::STRING);
+        }
+        $cache = $db->setQuery($query)->loadResult();
+        if ($cache === null) {
+            return null;
+        }
+        $data = json_decode((string) $cache);
+
+        return is_object($data) && isset($data->version) ? (string) $data->version : '';
+    }
+
+    /** One message for each extension: installed at, updated from/to, or unchanged at */
+    private function reportVersions($parent): void {
+        foreach ($this->packageVersions($parent) as $name => $after) {
+            $before = $this->versionsBefore[$name] ?? null;
+            if ($after === null) {
+                $this->message($name . ' is not installed', 'warning');
+            } elseif ($before === null) {
+                $this->message($name . ' installed at ' . $after);
+            } elseif ($before === $after) {
+                $this->message($name . ' unchanged at ' . $after);
+            } else {
+                $this->message($name . ' updated from ' . $before . ' to ' . $after);
+            }
+        }
     }
 
     function checkColumn($table, $column, $mode, $details = '') {
@@ -78,14 +155,14 @@ class Pkg_Ra_toolsInstallerScript {
             $sql .= 'CHANGE ' . $column . ' ' . $column . ' ';
             $sql .= $details;
         }
-        $this->message($sql);
         try {
             $this->executeCommand($sql);
         } catch (\RuntimeException $exception) {
             return $this->fail('Installer failed to alter database table ' . $table_name . ': ' . $exception->getMessage());
         }
 
-        $this->message('Success for ' . $table_name . '.' . $column);
+        $this->message('Database: ' . $table_name . '.' . $column . ' '
+                . ($mode == 'A' ? 'added' : ($mode == 'D' ? 'removed' : 'changed')));
         return true;
     }
 
@@ -209,8 +286,6 @@ class Pkg_Ra_toolsInstallerScript {
     }
 
     public function install($parent): bool {
-        $this->message('Installing RA Tools (pkg_ra_tools)');
-
         return true;
     }
 
@@ -229,28 +304,18 @@ class Pkg_Ra_toolsInstallerScript {
     }
 
     public function update($parent): bool {
-        $this->message('Updating RA Tools (pkg_ra_tools)');
-
         return true;
     }
 
     public function postflight($type, $parent) {
-        $this->message('Postflight RA Tools (pkg_ra_tools)');
-
         if ($type == 'uninstall') {
             return true;
         }
 
-        // current_version is only set by preflight on an update, not a fresh install
-        if ($this->current_version !== null && version_compare($this->current_version, '3.3.7', 'le')) {
-            $this->message('Sites have been updated');
-            $this->reconfigure_message = true;
-        }
-        if ($this->reconfigure_message == true) {
-            $this->message('Version was originally ' . $this->current_version
-                    . '; version ' . self::VERSION_REQUIRING_NO_PROCESSING
-                    . ' or later is required to skip upgrade processing.');
-        }
+        // One line per extension; the component's script warns about updates from very old versions
+        $this->reportVersions($parent);
+
+        $this->createPlaceholderProfiles();
 
         // Runs on every install/update and is safe to re-run. The 5.1.2 update SQL also
         // adds contact_id, but this covers sites where that file did not run.
@@ -270,16 +335,11 @@ class Pkg_Ra_toolsInstallerScript {
             $this->message('Mailshot Contact override will not be saved until ra_mail_shots.contact_id is added', 'warning');
         }
         if ($this->getVersion('com_ra_events')) {
-            if (version_compare($this->current_version, '4.1.1', 'le')) {
+            if ($this->current_version !== null && version_compare($this->current_version, '4.1.1', 'le')) {
                 $this->checkColumn('ra_ice_contacts', 'created_by', 'A', 'INT NOT NULL DEFAULT 0 AFTER `created`; ');
                 $this->checkColumn('ra_ice_contacts', 'modified_by', 'A', 'INT NOT NULL DEFAULT 0 AFTER `modified`; ');
                 $this->checkColumn('ra_ice_contacts', 'expiry_date', 'A', 'DATETIME NULL AFTER `modified_by`; ');
             }
-        }
-        $componentVersion = $this->getVersion('com_ra_tools') ?? 'not recorded';
-        $this->message('com_ra_tools is now at ' . $componentVersion);
-        if ($this->reconfigure_message == true) {
-            $this->red('Please review and update the configuration settings for com_ra_tools.');
         }
 
         // Redundant menu-item layout left by earlier versions of com_ra_tools
@@ -296,6 +356,39 @@ class Pkg_Ra_toolsInstallerScript {
                 . $this->buildButton('index.php?option=com_ra_tools&view=dashboard', 'Dashboard', false, 'granite') . '<br>'
                 . $this->buildButton('index.php?option=com_config&view=component&component=com_ra_tools', 'Configure'));
         return true;
+    }
+
+    /**
+     * When the RA Profile plugin is first installed, create an unpublished placeholder profile
+     * (#__ra_profiles, home group ZZ99) for each existing user without one. After that the plugin
+     * creates one whenever a user is saved. Reports only when rows are created, or on failure.
+     */
+    private function createPlaceholderProfiles(): void {
+        $plugin = 'plg_user_ra_profiles';
+        if (($this->versionsBefore[$plugin] ?? null) !== null
+                || $this->extensionVersion('plugin', 'user', 'ra_profiles') === null) {
+            return;
+        }
+
+        try {
+            $db = $this->getDatabase();
+            $profileTable = strtolower($db->replacePrefix('#__ra_profiles'));
+            if (!in_array($profileTable, array_map('strtolower', $db->getTableList()), true)) {
+                $this->message('RA profile placeholders were not created because #__ra_profiles does not exist', 'warning');
+                return;
+            }
+            if (!class_exists(PersonHelper::class) || !method_exists(PersonHelper::class, 'createMissingPlaceholderProfiles')) {
+                throw new \RuntimeException('PersonHelper::createMissingPlaceholderProfiles() is not available');
+            }
+
+            $count = (new PersonHelper())->createMissingPlaceholderProfiles();
+            if ($count > 0) {
+                $this->message('RA profile placeholders created for ' . $count . ' user' . ($count === 1 ? '' : 's'));
+            }
+        } catch (\Throwable $exception) {
+            Log::add('RA profile placeholder backfill failed: ' . $exception->getMessage(), Log::ERROR, 'ra_tools');
+            $this->message('RA profile placeholders were not created: ' . $exception->getMessage(), 'warning');
+        }
     }
 
     /**
@@ -349,7 +442,6 @@ class Pkg_Ra_toolsInstallerScript {
     }
 
     public function preflight($type, $parent): bool {
-        $this->message('Preflight RA Tools (type=' . $type . ')');
         if ($type == 'uninstall') {
             return $this->restoreAtumAdminTemplate();
         }
@@ -359,28 +451,17 @@ class Pkg_Ra_toolsInstallerScript {
         if (!empty($this->minimumJoomlaVersion) && version_compare(JVERSION, $this->minimumJoomlaVersion, '<')) {
             return $this->fail(Text::sprintf('JLIB_INSTALLER_MINIMUM_JOOMLA', $this->minimumJoomlaVersion));
         }
+        // Versions before anything is installed, for the summary in postflight
+        $this->versionsBefore = $this->packageVersions($parent);
+
         if ($type == 'install') {
             return true;
         }
 
         $this->current_version = $this->getVersion('com_ra_tools');
-        $currentDbVersion = $this->getDbVersion('com_ra_tools') ?: 'not recorded';
-
         if ($this->current_version === null) {
             return $this->fail('Unable to determine the currently installed com_ra_tools version.');
         }
-
-        $this->message('com_ra_tools already present, version ' . $this->current_version
-            . ', database version ' . $currentDbVersion);
-
-//        $this->version_required = '5.0.16';
-//        if (version_compare($this->current_version, $this->version_required, 'ge')) {
-//            $this->message('Current version is ' . $this->current_version . ', no additional processing required');
-//            return true;
-//        } else {
-//            $this->message('Version is currently ' . $this->current_version . ', '
-//                    . 'Requires version >= ' . $this->version_required, 'warning');
-//        }
 
         return true;
     }
@@ -428,7 +509,6 @@ class Pkg_Ra_toolsInstallerScript {
             }
 
             if ($style->home === '1') {
-                $this->message('Admin template is already RA Tools Admin.');
                 return;
             }
 

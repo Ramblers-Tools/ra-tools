@@ -16,6 +16,8 @@
  * 19/10/26 CB remove updateSites, updateGroups, schema checking
  * 09/11/26 CB Updates for Joomla 6 compatibility
  * 19/12/26 RH repairGroupsTable: #__ra_groups may already exist from another extension (Ramblers-webs Calendar download)
+ * 21/12/26 Claude fewer messages: versions are reported once, by the package script; only warnings,
+ *          errors and changes made (table repairs, product scan user, old-version notice) remain
  */
 
 \defined('_JEXEC') or die;
@@ -225,16 +227,6 @@ class Com_Ra_toolsInstallerScript {
     }
 
     public function install($parent): bool {
-        $this->message('Installing RA Tools (com_ra_tools).');
-        if (ComponentHelper::isEnabled('com_ra_tools', true)) {
-            try {
-                $installedVersion = $this->getInstalledComponentVersion();
-            } catch (\RuntimeException $exception) {
-                return $this->fail($exception->getMessage());
-            }
-
-            $this->message('com_ra_tools found, version ' . ($installedVersion ?? 'not recorded') . '.');
-        }
         return true;
     }
 
@@ -247,22 +239,13 @@ class Com_Ra_toolsInstallerScript {
             return true;
         }
 
-        try {
-            $installedVersion = $this->getInstalledComponentVersion();
-        } catch (\RuntimeException $exception) {
-            return $this->fail($exception->getMessage());
-        }
-
-        $this->message('com_ra_tools is now at ' . ($installedVersion ?? 'not recorded') . '.');
         $this->repairGroupsTable();
         if ($type == 'install') {
             $this->setUpScanUser();
         }
         if ($this->reconfigure_message == true) {
-            $this->message('Version was originally ' . $this->current_version
-                    . '; version ' . self::VERSION_REQUIRING_NO_PROCESSING
-                    . ' or later is required to skip upgrade processing.');
-            $this->red('Please review and update the configuration settings for com_ra_tools.');
+            $this->red('Updated from com_ra_tools ' . $this->current_version . ' (before '
+                    . self::VERSION_REQUIRING_NO_PROCESSING . '): please review the configuration settings for com_ra_tools.');
         }
         return true;
     }
@@ -294,7 +277,6 @@ class Com_Ra_toolsInstallerScript {
     }
 
     public function preflight($type, $parent): bool {
-        $this->message('Preflight RA Tools component (type=' . $type . ').');
         if ($type == 'uninstall') {
             return true;
         }
@@ -305,34 +287,16 @@ class Com_Ra_toolsInstallerScript {
             } catch (\RuntimeException $exception) {
                 return $this->fail($exception->getMessage());
             }
-
-            if ($this->current_version === null) {
-                $this->message('Installer could not find readable version information for com_ra_tools.');
-            }
-
-            $this->message('com_ra_tools already present, version=' . $this->current_version . '.');
         }
 
         if ($type == 'install') {
             return true;
         }
 
-        if ($this->current_version === null) {
-            $this->message('Installer could not find the existing com_ra_tools installation.');
-        }
-
-        $this->reconfigure_message = false;
+        // Upgrading from a version before VERSION_REQUIRING_NO_PROCESSING: postflight says so, once
+        $this->reconfigure_message = $this->current_version !== null
+                && version_compare($this->current_version, self::VERSION_REQUIRING_NO_PROCESSING, 'lt');
         $this->deleteFiles[] = 'components/com_ra_tools/tmpl/emailform/default.xml';
-        if (version_compare($this->current_version, self::VERSION_REQUIRING_NO_PROCESSING, 'ge')) {
-            $this->message('Current version is ' . $this->current_version
-                    . '; no additional processing required.');
-        } else {
-            $this->message('Version was originally ' . $this->current_version
-                    . '; version ' . self::VERSION_REQUIRING_NO_PROCESSING
-                    . ' or later is required to skip upgrade processing.');
-
-
-        }
 
         return true;
     }
@@ -427,12 +391,11 @@ class Com_Ra_toolsInstallerScript {
             $installedVersion = null;
         }
 
-        echo '<p>Uninstalling RA Tools (com_ra_tools) version=' . ($installedVersion ?? 'not recorded') . '<br>';
+        $this->message('Uninstalling com_ra_tools ' . ($installedVersion ?? '(version not recorded)'));
         return true;
     }
 
     public function update($parent): bool {
-        $this->message('Updating RA Tools (com_ra_tools)');
         return true;
     }
 

@@ -106,6 +106,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.VERSION }}-beta
+          # Tag the commit that was built, not whatever the default branch is
+          target_commitish: ${{ github.sha }}
           name: v${{ steps.version.outputs.VERSION }} (beta)
           prerelease: true
           body: |
