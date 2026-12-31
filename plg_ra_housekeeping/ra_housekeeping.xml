@@ -8,7 +8,7 @@
     <copyright>Copyright (C) 2026 Ramblers Tools</copyright>
     <license>GNU General Public License version 3 or later; see LICENSE.txt</license>
     <version>1.3.2</version>
-    <description>Provides the ra_tools:housekeeping and ra_tools:walksnotify console commands.</description>
+    <description>Provides the RA Tools scanuser and walksnotify console commands.</description>
     <namespace path="src">Ramblers\Plugin\Console\Ra_housekeeping</namespace>
     <files>
         <folder plugin="ra_housekeeping">services</folder>

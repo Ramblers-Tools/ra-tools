@@ -21,6 +21,8 @@ use Joomla\Filesystem\File;
 use Joomla\Filesystem\Folder;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
+use Joomla\Component\Scheduler\Administrator\Helper\ExecRuleHelper;
+use Joomla\Component\Scheduler\Administrator\Table\TaskTable;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
 use Ramblers\Component\Ra_tools\Site\Helpers\PersonHelper;
@@ -349,6 +351,7 @@ class Pkg_Ra_toolsInstallerScript {
         }
 
         $this->replaceHousekeepingPlugin();
+        $this->configureScheduledTasks();
 
         $this->activateAdminTemplate();
 
@@ -434,11 +437,106 @@ class Pkg_Ra_toolsInstallerScript {
             }
             $this->message('Console plugin plg_cli_ra_houskeeping replaced by plg_ra_housekeeping'
                     . ((int) $old->enabled === 1 ? ' (enabled)' : ' (enable it under System > Plugins to use its commands)')
-                    . '. Cron jobs using ra-tools.walksnotify must now use ra_tools:walksnotify');
+                    . '. The legacy ra_tools:walksnotify command remains available during migration');
         } catch (\Throwable $exception) {
             $this->message('Unable to remove the old console plugin ra_houskeeping: ' . $exception->getMessage()
                     . '. Please uninstall plg_cli_ra_houskeeping under System > Extensions', 'warning');
         }
+    }
+
+    private function configureScheduledTasks(): void {
+        $tasksByPlugin = [
+            'ra_tools' => [
+                ['RA Walksnotifier', 'ra_tools.walksnotify', '19:00'],
+            ],
+            'ra_housekeeping' => [
+                ['RA Tools Housekeeping', 'ra_housekeeping.housekeeping', '20:00'],
+            ],
+        ];
+
+        foreach ($tasksByPlugin as $plugin => $tasks) {
+            if (!$this->enableTaskPlugin($plugin)) {
+                continue;
+            }
+
+            foreach ($tasks as [$title, $type, $time]) {
+                $this->createScheduledTask($title, $type, $time);
+            }
+        }
+    }
+
+    private function enableTaskPlugin(string $element): bool {
+        $db = $this->getDatabase();
+        $query = $db->getQuery(true)
+                ->select($db->quoteName(['extension_id', 'enabled']))
+                ->from($db->quoteName('#__extensions'))
+                ->where($db->quoteName('type') . ' = ' . $db->quote('plugin'))
+                ->where($db->quoteName('folder') . ' = ' . $db->quote('task'))
+                ->where($db->quoteName('element') . ' = ' . $db->quote($element));
+        $plugin = $db->setQuery($query)->loadObject();
+
+        if ($plugin === null) {
+            $this->message('The task plugin ' . $element . ' is not installed.', 'warning');
+
+            return false;
+        }
+
+        if ((int) $plugin->enabled === 1) {
+            return true;
+        }
+
+        $query = $db->getQuery(true)
+                ->update($db->quoteName('#__extensions'))
+                ->set($db->quoteName('enabled') . ' = 1')
+                ->where($db->quoteName('extension_id') . ' = ' . (int) $plugin->extension_id);
+        $db->setQuery($query)->execute();
+
+        $this->message('Enabled task plugin ' . $element . '.');
+
+        return true;
+    }
+
+    private function createScheduledTask(string $title, string $type, string $time): void {
+        $db = $this->getDatabase();
+        $query = $db->getQuery(true)
+                ->select($db->quoteName('id'))
+                ->from($db->quoteName('#__scheduler_tasks'))
+                ->where($db->quoteName('title') . ' = ' . $db->quote($title))
+                ->where($db->quoteName('type') . ' = ' . $db->quote($type));
+
+        if ((int) $db->setQuery($query)->loadResult() > 0) {
+            return;
+        }
+
+        $executionRules = [
+            'rule-type' => 'interval-days',
+            'interval-days' => '1',
+            'exec-day' => gmdate('d'),
+            'exec-time' => $time,
+        ];
+        $taskData = [
+            'title' => $title,
+            'type' => $type,
+            'state' => 1,
+            'execution_rules' => $executionRules,
+            'cron_rules' => [
+                'type' => 'interval',
+                'exp' => 'P1D',
+            ],
+            'params' => [],
+            'last_execution' => null,
+        ];
+        $taskData['next_execution'] = (new ExecRuleHelper($taskData))->nextExec();
+
+        $task = new TaskTable($db);
+
+        if (!$task->bind($taskData) || !$task->store()) {
+            $this->message('Unable to create scheduled task "' . $title . '": ' . $task->getError(), 'warning');
+
+            return;
+        }
+
+        $this->message('Created scheduled task "' . $title . '" to run daily at ' . $time . '.');
     }
 
     public function preflight($type, $parent): bool {

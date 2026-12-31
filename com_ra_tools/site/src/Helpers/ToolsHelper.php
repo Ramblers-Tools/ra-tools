@@ -764,51 +764,59 @@ class ToolsHelper {
     }
 
     function createAuditRecord($field_name, $old_value, $new_value, $object_id, $table) {
-//        echo "Helper::createAudit:$table - $field_name: id=$object_id ,$old_value -> $new_value <br>";
+        $old_value = (string) ($old_value ?? '');
+        $new_value = (string) ($new_value ?? '');
+
         if (trim($old_value) == trim($new_value)) {
+            return;
+        }
 
+        if (preg_match('/\A[a-zA-Z0-9_]+\z/', $table) !== 1) {
+            $this->error = 'Invalid audit table name';
+
+            return false;
+        }
+
+        if (trim($old_value) == '') {
+            $record_type = 'A';
+            $field_value = $new_value;
+        } elseif (trim($new_value) == '') {
+            $record_type = 'D';
+            $field_value = $old_value;
         } else {
-            if (trim($old_value) == "") {
-                $record_type = "A";
-                $field_value = $new_value;
-            } else {
-                if (trim($new_value) == "") {
-                    $record_type = "D";
-                    $field_value = $old_value;
-                } else {
-                    $record_type = "U";
-                    $field_value = $old_value . "->" . $new_value;
-                }
-            }
+            $record_type = 'U';
+            $field_value = $old_value . '->' . $new_value;
+        }
 
-            $sql = "INSERT INTO #__" . $table . "_audit ( ";
-            $sql .= "date_amended,";
-            $sql .= "object_id,";
-            $sql .= "field_name,";
-            $sql .= "record_type,";
-            $sql .= "field_value) Values (";
-            $sql .= "'" . date("Y") . "-" . date("m") . "-" . date("d") . " ";
-            $sql .= date("H") . ":" . date("i") . ":" . date("s") . "',";
-            $sql .= (INT) $object_id . ",";
-            $sql .= "'" . $this->db->quote($field_name) . "',";
-            $sql .= "'" . $this->db->quote($record_type) . "',";
-//      $sql .= "'" & gTool.CheckApostrophy(Left$(strFieldValue, 100)) & "',"
-            if (strpos($field_value, "'") > 0) {
-//             echo chr(92) . "|" ;
-                $sql .= "'" . substr($field_value, 0, strpos($field_value, "'"));
-                $sql .= "|";
-                $sql .= substr($field_value, strpos($field_value, "'") + 1) . "')";
-            } else {
-                $sql .= "'" . HTMLSpecialChars($field_value) . "')";
-            }
-//            echo "DatabaseAccess; CreateAuditRecord $sql<br>";
-            if ($this->executeCommand($sql)) {
-                $this->message = "CreateAudit: Updated $field_name for record $object_id in table $table: old=" . $old_value . ", new=" . $new_value;
-                return 1;
-            } else {
-                $this->message .= "<br>$sql";
-                return 1;
-            }
+        $db = $this->db;
+        $query = $db->getQuery(true)
+            ->insert($db->quoteName('#__' . $table . '_audit'))
+            ->columns($db->quoteName([
+                'date_amended',
+                'object_id',
+                'field_name',
+                'record_type',
+                'field_value',
+            ]))
+            ->values(implode(',', [
+                $db->quote(date('Y-m-d H:i:s')),
+                (int) $object_id,
+                $db->quote($field_name),
+                $db->quote($record_type),
+                $db->quote($field_value),
+            ]));
+
+        try {
+            $db->setQuery($query)->execute();
+            $this->message = 'CreateAudit: Updated ' . $field_name . ' for record ' . $object_id
+                . ' in table ' . $table . ': old=' . $old_value . ', new=' . $new_value;
+
+            return 1;
+        } catch (\Exception $exception) {
+            $this->error = $exception->getCode() . ' ' . $exception->getMessage();
+            $this->message .= '<br>' . $this->error;
+
+            return false;
         }
     }
 
