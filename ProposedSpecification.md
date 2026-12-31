@@ -103,10 +103,10 @@ Response (sample; the values are illustrative):
 The endpoint is called with the token of a dedicated API user on each site.
 
 - **New installations.** `com_ra_tools/script.php` creates, on install, a user group "RA API scan" with only API login and the ra-tools permission the endpoint checks. It also creates a blocked-for-site-login user "ramblers.tools scan" in that group and enables its Joomla API token. If the group or user already exists, the step does nothing.
-- **Existing sites (rollout).** The same logic runs as a console command, `ra_tools:scanuser`, in the existing ra-tools console plugin. Re-running it is safe. It can also issue a new token on request, for rotation.
+- **Existing sites (rollout).** A super user opens RA Tools → Product scan token and uses "Set up the scan user". Doing it again is safe. The same view issues a new token on request, for rotation.
 - **Getting the token to the master.** Joomla only shows a user's token in that user's own profile. So a small ra-tools admin view, "Product scan token", shows the token with a Copy button, for super users only. The administrator pastes it into the master's `ra_api_sites` row for that site, with `sub_system = 'RA Develop'` and `title` = the website's `default_group`.
 
-The user creation, group, ACL and token code goes in one helper, used by both the install script and the console command.
+The user creation, group, ACL and token code goes in one helper, used by both the install script and the Product scan token view.
 
 ### 3.4 Scanner, in RA Develop on ramblers.tools
 
@@ -156,7 +156,7 @@ Every schema change goes in a new update file in `sql/updates`, named for the ne
 
 - Each site has its own **dedicated API user**, which ra-tools creates (section 3.3). Its group has only API login and the permission the endpoint checks, and it can't log in to the site. If one site's token leaks, the exposure is the versions of the listed extensions on that site.
 - The endpoint is **not public**. It uses Joomla's API Authentication – Token plugin, which ra-events already relies on. It only reads, it only reports extensions it is asked about, and the response holds no personal data.
-- Only super users can see the "Product scan token" view. `ra_tools:scanuser` can issue a new token to rotate it.
+- Only super users can see the "Product scan token" view. The same view can issue a new token to rotate it.
 - Calls use HTTPS only, and certificate verification stays on.
 - The scanner rejects codes missing from `ra_organisations` and codes reported by two sites, so one site can't overwrite another site's rows.
 - RA Develop no longer ships an API or a web services plugin; both were removed in 2.0.5, together with the builds API that skipped authentication. The ra-tools inventory endpoint is the only API this design adds.
@@ -170,9 +170,9 @@ ra-tools has to be released and installed on each site before that site can be s
 | 0 · Prerequisites | ra-develop | *Done in 2.0.4:* the `public_repo` column with its update path, and the seed corrections for RA Setup and ra-tweaks. *Still to do:* correct `product_id` on the `ra_extensions` seed rows, check `public_repo = 0` is set for private repositories on ramblers.tools, and make `ProductusageModel` read its list from `ra_products`. | S | None |
 | 1 · Data model | ra-develop | Add the SQL update file covering `public_repo`, the `ra_extension_types` mapping columns, the Package type, the usage columns, `ra_product_usage_extensions` and `ra_product_scans`. Fill in `ra_extensions` for every in-scope product, including packages and plugins, so that each has one package or a single component. Update the Table and Form classes. | S | 0 |
 | 2 · Remote endpoint | ra-tools | Build `InventoryController`, `InventoryModel`, the JSON:API view and the route. Filter by the requested list. Add the ACL check and tests. Make the JsonHelper changes. | M | None |
-| 3 · Scan user | ra-tools | Write the shared helper that creates the group, user and token. Call it from the `script.php` install step. Add the `ra_tools:scanuser` console command and the "Product scan token" admin view. Release Phases 2 and 3 together in `pkg_ra_tools`. | M | None |
+| 3 · Scan user | ra-tools | Write the shared helper that creates the group, user and token. Call it from the `script.php` install step. Add the "Product scan token" admin view. Release Phases 2 and 3 together in `pkg_ra_tools`. | M | None |
 | 4 · Scanner and screens | ra-develop | Build the console plugin and `ra_develop:productscan`: scan list query with the main-extension check, validation, replacing in-scope rows, scan log, `--site` option and exit codes. Show versions in the matrix, add the extension detail and scan log views, and retire manual editing. | M–L | 1, 2 |
-| 5 · Rollout | Sites | Pilot on ramblers.tools itself and two remote sites. Then for each site: update ra-tools, run `ra_tools:scanuser` (new installations get the user automatically), check `default_group`, and paste the token into the master's `ra_api_sites`. A site on a subdomain, such as test.ramblers.tools, needs its own valid HTTPS certificate. Add the cron job once the schedule is decided. | S per site | 2, 3, 4 |
+| 5 · Rollout | Sites | Pilot on ramblers.tools itself and two remote sites. Then for each site: update ra-tools, use "Set up the scan user" in RA Tools → Product scan token (new installations get the user automatically), check `default_group`, and paste the token into the master's `ra_api_sites`. A site on a subdomain, such as test.ramblers.tools, needs its own valid HTTPS certificate. Add the cron job once the schedule is decided. | S per site | 2, 3, 4 |
 | 6 · Hardening | ra-develop | Document operation, token rotation and how to add a product to the scan. | S | 4 |
 
 *S is a day or two, M is roughly a week. These are rough sizes for review, not commitments.*
