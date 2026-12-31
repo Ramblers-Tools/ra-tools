@@ -450,9 +450,11 @@ class Pkg_Ra_toolsInstallerScript {
                 ['RA Walksnotifier', 'ra_tools.walksnotify', '19:00'],
             ],
             'ra_housekeeping' => [
-                ['RA Tools Housekeeping', 'ra_housekeeping.housekeeping', '20:00'],
+                ['RA Tools Housekeeping', 'ra_tools.housekeeping', '20:00'],
             ],
         ];
+        // Routine ids that have changed: tasks made with the old id are moved to the new one, keeping their schedule
+        $this->renameTaskRoutine('ra_housekeeping.housekeeping', 'ra_tools.housekeeping');
 
         foreach ($tasksByPlugin as $plugin => $tasks) {
             if (!$this->enableTaskPlugin($plugin)) {
@@ -462,6 +464,29 @@ class Pkg_Ra_toolsInstallerScript {
             foreach ($tasks as [$title, $type, $time]) {
                 $this->createScheduledTask($title, $type, $time);
             }
+        }
+    }
+
+    /**
+     * Moves scheduled tasks from a routine id that has been renamed to its new id. Without this a task made
+     * with the old id is left with no routine to run.
+     */
+    private function renameTaskRoutine(string $old, string $new): void {
+        $db = $this->getDatabase();
+        try {
+            $query = $db->getQuery(true)
+                    ->update($db->quoteName('#__scheduler_tasks'))
+                    ->set($db->quoteName('type') . ' = ' . $db->quote($new))
+                    ->where($db->quoteName('type') . ' = ' . $db->quote($old));
+            $db->setQuery($query)->execute();
+            $moved = (int) $db->getAffectedRows();
+            if ($moved > 0) {
+                $this->message('Scheduled task routine ' . $old . ' renamed to ' . $new . ' (' . $moved . ' task'
+                        . ($moved === 1 ? '' : 's') . ' updated).');
+            }
+        } catch (\Throwable $exception) {
+            $this->message('Unable to rename the scheduled task routine ' . $old . ' to ' . $new . ': '
+                    . $exception->getMessage() . '. Change the task under System > Scheduled Tasks', 'warning');
         }
     }
 
