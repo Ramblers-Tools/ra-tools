@@ -73,7 +73,7 @@ Fix these first:
 | 7 | ra-walks | `reports_matrix` drill-down: `convert_from_ASCII()` turns `getCmd` digits back into any characters, including quote marks, which are then concatenated into SQL on a public page | High |
 | 8 | ra-walks | Hard-coded external database credentials in `WalksController.php:107-111`, printed to the browser by `MergeHelper.php:120` (`var_dump`). Change the password and move it to component configuration | High |
 | 9 | ra-mailman | **Fixed 09/12/26 on branch remediation (not yet committed), except `mailshot.schedule` and `system.checkRenewalsForList`; see the ra-mailman section.** `buildButton` tasks with no token that delete users and subscriptions (`system.purgeUser`, `purgeAllUsers`, `mail_lst.purge`, `reports.duffProfiles&mode=P`) or queue mailshots (`mailshot.send`) | High |
-| 10 | ra-tools | `ToolsHelper::createAuditRecord()` escapes only the first `'` in a value; reached from the ra-members membership import | Medium |
+| ~~10~~ | ra-tools | **Fixed 31/12/26:** `ToolsHelper::createAuditRecord()` now builds the insert with a query object and quotes all values and the audit-table identifier; reached from the ra-members membership import | ~~Medium~~ |
 
 ## Shared code in ra-tools used by every project
 
@@ -82,7 +82,7 @@ Several `ToolsHelper` functions are called from the other components with reques
 | Function | File:line | Problem |
 |---|---|---|
 | `lookupGroup`, `lookupArea`, `lookupUser`, `expandArea`, `buildGroups`, `countGroupFollowers` | ra-tools/com_ra_tools/site/src/Helpers/ToolsHelper.php (around :533-541, :703, :818, :1357, :1444, :1448) | Codes and emails concatenated inside hand-written quote marks. Callers pass `getCmd` values, and ra-walks passes `convert_from_ASCII()` output, which can contain quote marks. Use `$db->quote()`. **Fixed 28/11/26**: all values quoted (`lookupUser` uses `(int)`), also in `getNearestOrganisations` and `getVersions` |
-| `createAuditRecord` | ToolsHelper.php:746-764 | `$table`, `$object_id`, `$field_name` unquoted; `$field_value` has only its first `'` replaced. Rewrite with the query builder |
+| `createAuditRecord` | ToolsHelper.php:766-818 | **Fixed 31/12/26:** uses the query builder, quotes the audit-table identifier and all values, and preserves apostrophes in the stored field value |
 | `convert_from_ASCII` | ToolsHelper.php:685 | Not a vulnerability itself, but its output must always be treated as untrusted and quoted |
 | `createLog` | ToolsHelper.php (`createLog`) | Echoes its SQL to the page (`echo "Helper::createLog: ..."`) |
 | `buildGroups` | ToolsHelper.php:533 | Declared `static` but uses `$this`. Fatal error when a comma-separated group list is passed (`ReportsController::showUsersForGroup`). **Fixed 28/11/26**: no longer `static`; codes quoted |
@@ -127,7 +127,7 @@ Paths below are under `ra-tools/com_ra_tools/`.
 | ~~High~~ **Fixed 28/11/26** | administrator/src/Controller/EmailsController.php:50, 54, 68, 72 | same | `post->get('cid', [], 'array')` (:65, :99) | same |
 | ~~High~~ **Fixed 28/11/26** | site/src/Controller/SystemController.php:78, 103, 362 | `'WHERE c.id=' . $id` | `getCmd('id')` (:68, :91, :356). Public tasks | `getInt` |
 | ~~High~~ **Fixed 28/11/26** | site/tmpl/area_list/default.php:153 | `'… WHERE nation_id=' . $nation_id` | `getCmd('nation')` (:152). Public | `getInt` |
-| Medium | site/src/Helpers/ToolsHelper.php:746-764 (`createAuditRecord`) | see "Shared code" above | ra-members membership import (LoadHelper.php:918) | query builder + `quote()` |
+| ~~Medium~~ **Fixed 31/12/26** | site/src/Helpers/ToolsHelper.php:766-818 (`createAuditRecord`) | see "Shared code" above | ra-members membership import (LoadHelper.php:960) | query builder + `quote()` |
 | Medium | site/src/Helpers/UserHelper.php:72, 82, 93, 94, 112, 353 | email, name, group code in `"…"`; id unquoted | Method parameters; no current callers in /git | `quote()` / `(int)` |
 | Medium | administrator/src/Controller/Area_listController.php:154, 309, 526; Group_listController.php:163 | `$item->group_code`, `$row->code` in quote marks | Ramblers API JSON; local `groups.json` | `quote()` |
 | Low | site/src/Controller/AreaController.php:63, 87, 98; site/src/Controller/ReportsController.php:290, 463; site/src/Controller/ClustersController.php:222, 227; site/tmpl/area/default.php:48; site/tmpl/area_list/default.php:158; site/tmpl/misc/circle.php:42; site/tmpl/programme/default.php:41; administrator/src/Controller/AreaController.php:48, 66, 70; Area_listController.php:81, 86; administrator/src/Controller/ReportsController.php:519, 816, 1003, 1004, 1421; administrator/src/Controller/SystemController.php:275; | `'…="' . $code . '"'` | `getCmd` / `getAlnum` / `getWord` inside quote marks (cannot contain a quote today) | `quote()` |

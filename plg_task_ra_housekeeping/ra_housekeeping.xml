@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="plugin" group="task" method="upgrade">
+    <name>plg_task_ra_housekeeping</name>
+    <author>Ramblers Tools</author>
+    <authorEmail>support@ramblers.tools</authorEmail>
+    <authorUrl>https://ramblers.tools</authorUrl>
+    <creationDate>31 Dec 2026</creationDate>
+    <copyright>Copyright (C) 2026 Ramblers Tools</copyright>
+    <license>GNU General Public License version 3 or later; see LICENSE.txt</license>
+    <version>1.0.0</version>
+    <description>PLG_TASK_RA_HOUSEKEEPING_XML_DESCRIPTION</description>
+    <namespace path="src">Ramblers\Plugin\Task\Ra_housekeeping</namespace>
+    <files>
+        <folder plugin="ra_housekeeping">services</folder>
+        <folder>src</folder>
+        <folder>language</folder>
+    </files>
+    <languages folder="language">
+        <language tag="en-GB">en-GB/plg_task_ra_housekeeping.ini</language>
+        <language tag="en-GB">en-GB/plg_task_ra_housekeeping.sys.ini</language>
+    </languages>
+</extension>

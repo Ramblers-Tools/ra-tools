@@ -16,11 +16,8 @@ namespace Ramblers\Plugin\Console\Ra_housekeeping\Command;
 
 \defined('_JEXEC') or die;
 
-use Joomla\CMS\Component\ComponentHelper;
-use Joomla\CMS\Factory;
 use Joomla\Console\Command\AbstractCommand;
-use Ramblers\Component\Ra_tools\Site\Helpers\NotifierHelper;
-use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
+use Ramblers\Component\Ra_tools\Site\Helpers\WalksNotifierBatch;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -52,89 +49,31 @@ final class WalksnotifyCommand extends AbstractCommand
         $force = (bool) $input->getOption('force');
         $userId = (int) $input->getOption('user');
 
-        if (!ComponentHelper::isEnabled('com_ra_tools')) {
-            $io->error('com_ra_tools is not installed or not enabled');
-            return 1;
-        }
-        if (!$this->loadRamblersLibrary()) {
-            $io->error('The Ramblers library (libraries/ramblers) is not installed');
-            return 1;
-        }
-
-        $now = Factory::getDate('now', Factory::getConfig()->get('offset'));
-        $today = $now->format('Y-m-d', true);
-        $weekday = (int) $now->format('N', true);
-        $notifiers = NotifierHelper::getDueNotifiers($today, $weekday, $force, $userId);
-        $io->text(sprintf('%s: %d notifier(s) due%s', $today, count($notifiers), $dryRun ? ' (dry run)' : ''));
-
-        $toolsHelper = new ToolsHelper();
-        $sent = 0;
-        $empty = 0;
-        $failed = 0;
-        foreach ($notifiers as $prefs) {
-            $label = sprintf('%s <%s>', $prefs->preferred_name, $prefs->email);
-            try {
-                $feed = NotifierHelper::buildFeed($prefs);
-                if ($feed === null) {
-                    $io->warning($label . ': postcode ' . $prefs->postcode . ' not found');
-                    $failed++;
-                    continue;
+        try {
+            $summary = (new WalksNotifierBatch())->run(
+                $dryRun,
+                $force,
+                $userId,
+                function (string $level, string $message) use ($io): void {
+                    if ($level === 'warning') {
+                        $io->warning($message);
+                    } else {
+                        $io->text($message);
+                    }
                 }
-                $rows = NotifierHelper::getWalkRows($feed);
-            } catch (\Throwable $e) {
-                $io->warning($label . ': unable to read walks: ' . $e->getMessage());
-                $failed++;
-                continue;
-            }
-
-            if (count($rows) === 0) {
-                // Nothing worth sending; try again on their next chosen day
-                $io->text($label . ': no matching walks, no email sent');
-                $empty++;
-                continue;
-            }
-            if ($dryRun) {
-                $io->text($label . ': ' . count($rows) . ' walk(s) would be sent');
-                continue;
-            }
-
-            $subject = 'Walks you may be interested in: ' . count($rows) . ' walk' . (count($rows) === 1 ? '' : 's');
-            $result = $toolsHelper->sendEmail($prefs->email, '', $subject, NotifierHelper::buildEmailBody($prefs, $rows));
-            if ($result === false) {
-                $io->warning($label . ': email failed');
-                $failed++;
-            } else {
-                NotifierHelper::markSent((int) $prefs->id);
-                $io->text($label . ': ' . count($rows) . ' walk(s) sent');
-                $sent++;
-            }
+            );
+        } catch (\Throwable $exception) {
+            $io->error($exception->getMessage());
+            return 1;
         }
 
-        $io->success(sprintf('Sent %d, no walks %d, failed %d', $sent, $empty, $failed));
+        $io->success(sprintf(
+            'Sent %d, no walks %d, failed %d',
+            $summary['sent'],
+            $summary['empty'],
+            $summary['failed']
+        ));
 
-        return $failed > 0 ? 1 : 0;
-    }
-
-    /**
-     * The console application does not run system plugins, so register the Ramblers library
-     * (normally done by plg_system_ramblers) and the legacy class names (JFactory, JFile, JURI ...)
-     * it still uses (normally done by the Behaviour - Backward Compatibility plugin)
-     */
-    private function loadRamblersLibrary(): bool
-    {
-        if (!class_exists('JFactory')) {
-            $classmap = JPATH_ROOT . '/plugins/behaviour/compat/src/classmap/classmap.php';
-            if (is_file($classmap)) {
-                require_once $classmap;
-            }
-        }
-        if (!class_exists('RJsonwalksFeed')) {
-            if (!is_dir(JPATH_LIBRARIES . '/ramblers')) {
-                return false;
-            }
-            \JLoader::registerPrefix('R', JPATH_LIBRARIES . '/ramblers');
-        }
-
-        return class_exists('RJsonwalksFeed');
+        return $summary['failed'] > 0 ? 1 : 0;
     }
 }

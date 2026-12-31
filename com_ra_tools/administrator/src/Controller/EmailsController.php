@@ -1,14 +1,10 @@
 <?php
 
 /**
- * @version    3.3.4
- * @package    com_ra_tools
- * @author     Charlie Bigley <charlie@bigley.me.uk>
- * @copyright  2025 Charlie Bigley
- * @license    GNU General Public License version 2 or later; see LICENSE.txt
  * 20/07/25 CB Publish / Unpublish / Delete
  * 01/08/25 CB show Event details
  * 28/11/26 CB delete/publish: integer ids, token and permission checks
+ * 31/12/26 CB return to reports menu, not dashboard
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\Controller;
@@ -44,7 +40,7 @@ class EmailsController extends AdminController {
     }
 
     public function cancel($key = null, $urlVar = null) {
-        $this->setRedirect('index.php?option=com_ra_tools&view=dashboard');
+        $this->setRedirect('index.php?option=com_ra_tools&view=reports');
     }
 
     private function changeState($id, $from, $to) {

@@ -70,6 +70,16 @@ jobs:
           cd plg_ra_housekeeping
           zip -r ../dist/packages/plg_ra_housekeeping.zip .
           cd ..
+
+          # plg_task_ra_tools
+          cd plg_task_ra_tools
+          zip -r ../dist/packages/plg_task_ra_tools.zip .
+          cd ..
+
+          # plg_task_ra_housekeeping
+          cd plg_task_ra_housekeeping
+          zip -r ../dist/packages/plg_task_ra_housekeeping.zip .
+          cd ..
           # tpl_ra_tools_admin — administrator template
           cd tpl_ra_tools_admin
           zip -r ../dist/packages/tpl_ra_tools_admin.zip .
@@ -95,6 +105,8 @@ jobs:
           cp dist/packages/plg_user_ra_profiles.zip     dist/pkg/packages/
           cp dist/packages/plg_webservices_ra_tools.zip dist/pkg/packages/
           cp dist/packages/plg_ra_housekeeping.zip dist/pkg/packages/
+          cp dist/packages/plg_task_ra_tools.zip dist/pkg/packages/
+          cp dist/packages/plg_task_ra_housekeeping.zip dist/pkg/packages/
           cp dist/packages/tpl_ra_tools_admin.zip       dist/pkg/packages/
 
           # Zip the whole thing
