@@ -18,8 +18,11 @@ final class Ra_housekeeping extends CMSPlugin implements SubscriberInterface
 {
     use TaskPluginTrait;
 
+    // The routine id starts with ra_tools., like every RA Tools routine, so that the product scan can tell
+    // which tasks belong to RA Tools (product-scan-plan.md, section 3.8.5). It was ra_housekeeping.housekeeping
+    // until 31/12/26; the package installer moves tasks made with that id across.
     private const TASKS_MAP = [
-        'ra_housekeeping.housekeeping' => [
+        'ra_tools.housekeeping' => [
             'langConstPrefix' => 'PLG_TASK_RA_HOUSEKEEPING_HOUSEKEEPING',
             'method' => 'housekeeping',
         ],
