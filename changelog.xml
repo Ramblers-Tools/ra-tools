@@ -3,6 +3,204 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.14</version>
+        <date>2027-01-01</date>
+        <note>
+            <item><![CDATA[Product scan inventory: when ramblers.tools asks with filter[tasks] (a list of routine prefixes such as ra_tools,ra_delivery), the reply includes the state and run history of this site's scheduled tasks for those products (last and next run, last exit code, times run and failed), and whether the lazy scheduler is on. Never a task's parameters or note]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.13</version>
+        <date>2026-12-31</date>
+        <note>
+            <item><![CDATA[Housekeeping scheduled task (plugin 1.0.1): its routine is now ra_tools.housekeeping, so that it starts with ra_tools. like every RA Tools routine and the product scan can tell it belongs to RA Tools. Installing or updating moves any task made with the old routine, ra_housekeeping.housekeeping, to the new one and keeps its schedule]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.12</version>
+        <date>2026-12-21</date>
+        <note>
+            <item><![CDATA[Installing or updating shows one line for each extension in the package (installed at, updated from and to, or unchanged at a version) instead of several progress messages from each installer script. Warnings, database changes and other actions taken are still reported]]></item>
+            <item><![CDATA[RA Profile plugin 1.0.17: its installer script is removed. The package now creates placeholder profiles for existing users only when the plugin is first installed, and reports only when some are created]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.11</version>
+        <date>2026-12-20</date>
+        <note>
+            <item><![CDATA[Product scan: when ramblers.tools asks (filter[discover]=ra), the inventory also lists every Ramblers extension installed, with its version and whether it is enabled, so components and plugins missing from the catalogue can be seen. These are extensions named com_ra_*, pkg_ra_*, mod_ra_*, ra_* or ramblers*, and everything installed by a Ramblers package. Still read only, and nothing about members]]></item>
+            <item><![CDATA[Dashboard, RA Development: Product scans (where scans are run and the scheduled scan is checked) is now on the tile, moved from RA Develop's Reports, which has Scan history instead (needs RA Develop 2.2.0)]]></item>
+            <item><![CDATA[Housekeeping (ra_tools:housekeeping, plugin 1.3.2): where RA Develop is installed, also deletes product scan records older than 90 days. What each site has installed is kept]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.10</version>
+        <date>2026-12-20</date>
+        <note>
+            <item><![CDATA[Product scan: the inventory also reports how many members have used the Ramblers Tools app on the site in the last 90 days (a count only, never who they are). RA Develop 2.1.1 shows it as App in Product usage]]></item>
+            <item><![CDATA[The "API key not found" message now says which key is missing (Ramblers Walks Manager) and how to add it: an API sites record with URL https://ramblers.org.uk and the key as its token]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.9</version>
+        <date>2026-12-19</date>
+        <note>
+            <item><![CDATA[API sites: a published RA Develop site has a Run now button, which runs the product scan for that site and records which products and extensions it has installed (needs RA Develop 2.1.0)]]></item>
+            <item><![CDATA[Dashboard, RA Development: Summary of extensions and Product by Organisations move to RA Develop's Reports screen (needs RA Develop 2.1.0), which also has Product scans; the link to Builds, retired in RA Develop 2.0.5, is removed]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.8</version>
+        <date>2026-12-19</date>
+        <note>
+            <item><![CDATA[Walks feed for the Ramblers Tools app: now includes where a linear walk finishes (end_point, from Walks Manager's end location), with its description, postcode, grid reference and map position, so the app can show the finish as well as the meeting and start points. Groups whose car shuffles go to the finish first need this]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.7</version>
+        <date>2026-12-19</date>
+        <note>
+            <item><![CDATA[Table #__ra_groups is repaired on install and upgrade. The Ramblers-webs Calendar download component also uses a table of that name, with only id, code, name and description; where it was there first, RA Tools' columns were missing and Refresh details of Groups failed. Any missing columns are now added (their description column is kept), and details, website and co_url may be empty, so the Calendar download component can still add groups with just a code and name]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.6</version>
+        <date>2026-12-19</date>
+        <note>
+            <item><![CDATA[Sites installed in a subfolder (for example example.com/test/site) now work: RA Tools links and buttons to index.php and administrator/ pages, and its tick, cross and stylesheet files, are made from the site's own root instead of the domain root, so they no longer go to example.com/index.php]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.5</version>
+        <date>2026-12-19</date>
+        <note>
+            <item><![CDATA[Walks notifier: agreeing to the Terms and Conditions is now saved with the preferences (and shown when they are opened again). Existing members tick it the next time they save. Database: new column agreed_conditions in #__ra_walk_notifiers]]></item>
+            <item><![CDATA[New front-end view Invite to Walks notifier: select a member and email them a link to the Walks notifier, where they can set up their preferences without logging in. The menu item says which members can be invited (one group, all groups, or the home group of the person inviting); its access level says who can send invitations]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.4</version>
+        <date>2026-12-17</date>
+        <note>
+            <item><![CDATA[Product scan: the scan group "RA API scan" is now given "Access Web Services" on RA Tools, which Joomla 5.4.11 and later require; without it the scan was refused with HTTP 403 "Access Denied". Existing sites run php cli/joomla.php ra_tools:scanuser again]]></item>
+            <item><![CDATA[Test the API explains a 403 reply in terms of the "Access Web Services" permission]]></item>
+            <item><![CDATA[API sites: new Sub system RA Develop, used by the product scan]]></item>
+            <item><![CDATA[ra_tools:scanuser (housekeeping plugin 1.3.1) says where on ramblers.tools the token goes, naming this site's group code]]></item>
+            <item><![CDATA[Product scan token: the toolbar button says Return to dashboard]]></item>
+            <item><![CDATA[Extensions and versions: one table, with the products in alphabetical order, each followed by its extensions in alphabetical order; other Ramblers extensions on the site are the last group of the same table]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.3</version>
+        <date>2026-12-17</date>
+        <note>
+            <item><![CDATA[Ramblers Tools app, booking on the website: accounts that can use the administrator get the website login from the app again, like any member. That login still can't use the administrator or change account details]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.2</version>
+        <date>2026-12-17</date>
+        <note>
+            <item><![CDATA[Ramblers Tools app, booking on the website (from a security review): the one-time link from the app no longer logs in by itself. It shows "Continue to the website as (name)?", and only the Continue button logs in, so a link sent to someone else can't log them in as another member]]></item>
+            <item><![CDATA[If someone else is already logged in in that browser, the link says so and asks them to log out first; it never swaps one person for another. If the member is already logged in, it just opens the page]]></item>
+            <item><![CDATA[Removing an app sign-in (on the app sign-ins page, signing out in the app, or a password change) now also logs out the website sessions the app started from it, and deletes any unused links. The RA Tools system plugin (1.2.0) does this, and keeps those sessions out of the administrator on sites that share sessions with it. Database: new column token_id in #__ra_app_codes]]></item>
+            <item><![CDATA[Accounts that can use the administrator, and accounts that must set a new password, get no website login from the app (the app opens the page and they log in as usual). A member with a password reset in progress is no longer refused]]></item>
+            <item><![CDATA[Tighter checks on the page a link may open (written-differently administrator and API addresses, non-ASCII characters), on values sent as lists, and on repeated tries (counted per app sign-in, and per address only when the sign-in fails). Failed website logins are noted in the log (record type AF)]]></item>
+            <item><![CDATA[The app's Allow page describes the website login more exactly]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.1</version>
+        <date>2026-12-17</date>
+        <note>
+            <item><![CDATA[Ramblers Tools app: a website login made from the app (booking an event) can no longer change the member's account. The RA Tools system plugin (1.1.0) keeps that session out of Joomla's account pages: profile, email, password and two-factor settings. Logging out, logging in with the password and the two-factor prompt still work, and a normal login lifts the limit. Found in a security review: before this, a stolen app sign-in could have been used to change a member's email and password]]></item>
+            <item><![CDATA[The app only gets website login links while the RA Tools system plugin is enabled (System > Plugins > System - RA Tools). Without it the app opens the event page and the member logs in there as usual]]></item>
+            <item><![CDATA[The app's Allow page says that a login from the app can't change account details]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.7.0</version>
+        <date>2026-12-17</date>
+        <note>
+            <item><![CDATA[Ramblers Tools app: members can book an event from the app. The app asks for a one-time link (new endpoint app.weblink, token scope "weblogin"), opens it in the phone's browser, and the member is logged in to the website and taken to the event's page, where they book (and pay by card, if the event takes card payment) exactly as on the website]]></item>
+            <item><![CDATA[The link works once, for 60 seconds, and only leads to a page on the same site (never the administrator or the API). It logs in as Joomla's own passkey login does: the site's user plugins run and two-factor login still applies. Each use is noted in the log (record type AW)]]></item>
+            <item><![CDATA[The app's Allow page now also says the app can log you in to the website when you book an event. Members signed in to the app before this version are asked to sign in again the first time they book]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.6.3</version>
+        <date>2026-12-16</date>
+        <note>
+            <item><![CDATA[Product scan: new API route GET v1/ra_tools/inventory (web services plugin 4.0.18). ramblers.tools sends the list of Ramblers extensions it tracks; the site replies with the version and enabled flag of each one installed, and its group code, website, Joomla, PHP and RA Tools versions. Read only, no personal data, at most 200 extensions per request]]></item>
+            <item><![CDATA[The route needs a Joomla API token, and the new RA Tools permission "Report installed extensions" (super users always have it)]]></item>
+            <item><![CDATA[Remote data from other sites: the time allowed can be set by the caller, the whole reply (including meta) can be returned, and a missing API site is reported]]></item>
+            <item><![CDATA[Product scan user: a new installation creates the user group "RA API scan" (API login and "Report installed extensions" only, no site or administrator login) and the user "ramblers.tools scan" with an API token. Existing sites run php cli/joomla.php ra_tools:scanuser (housekeeping plugin 1.3.0); running it again is safe, and --renew issues a new token]]></item>
+            <item><![CDATA[New admin view Product scan token (super users only, on the dashboard): the token to copy to ramblers.tools, with Copy and Issue a new token buttons, and a warning if a plugin the scan needs is disabled]]></item>
+            <item><![CDATA[Product scan token: new button Test the API, which calls this site's inventory endpoint with the scan token, exactly as ramblers.tools will, checks the answer against the database and explains any failure]]></item>
+            <item><![CDATA[System Reports, Extensions and versions (and the site menu item Show software versions): now lists every product and extension in the ramblers.tools software catalogue, whether each is installed and enabled, its version here and the latest release, and any other Ramblers extensions on the site. Replaces the fixed list. New option Software catalogue, normally left blank]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.6.2</version>
+        <date>2026-12-15</date>
+        <note>
+            <item><![CDATA[The walk notifier command is renamed ra_tools:walksnotify, in line with the other Ramblers console commands. Cron jobs using ra-tools.walksnotify must be changed]]></item>
+            <item><![CDATA[The housekeeping console plugin is renamed plg_ra_housekeeping (1.2.0); the old plg_cli_ra_houskeeping is removed when the package is updated, and the new one is enabled if the old one was]]></item>
+            <item><![CDATA[Walks programme, walks by day and walks matching your notifier preferences: a "Show as map" button below a simple list of walks, and "Show as list" below a map (completes issue #110)]]></item>
+            <item><![CDATA[Walks by day remembers the choice of list or map when another day is chosen]]></item>
+            <item><![CDATA[Only a simple list or a map can be chosen from a link; other displays (such as CSV or printed) are still set in the menu item]]></item>
+            <item><![CDATA[Walks for a list of groups now show the group of each walk; the walks programme no longer shows a diagnostic line, and walks by day no longer risk showing their introduction twice]]></item>
+            <item><![CDATA[Joomla 6 compatibility: no longer uses the old database trait, the old file and folder classes or jimport; failed file deletions are reported instead of stopping an install]]></item>
+            <item><![CDATA[GPX upload renames a file whose name has characters that are not allowed (for example a comma) instead of refusing it, and says so]]></item>
+            <item><![CDATA[File upload saves a file under its cleaned name, as it says it will, and asks before replacing a file that already exists]]></item>
+            <item><![CDATA[Walks Manager feed: gives up after 15 seconds if the server cannot be reached, stops if there is no API key, and reports an invalid reply; the feed address (which contains the API key) is never shown]]></item>
+            <item><![CDATA[Removed the unused, broken Areagroup form rule; the Timefield rule can now be found by forms; debug output removed from the upload page; the remote clusters page shows why a fetch failed]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
+        <version>4.6.1</version>
+        <date>2026-12-15</date>
+        <note>
+            <item><![CDATA[RA Footpaths appears under the RA Tools admin menu instead of Components]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.6.0</version>
         <date>2026-12-15</date>
         <note>

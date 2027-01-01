@@ -17,7 +17,7 @@ namespace Ramblers\Component\Ra_tools\Site\Table;
 defined('_JEXEC') or die;
 
 use \Joomla\CMS\Factory;
-use \Joomla\CMS\Filesystem\File;
+use Joomla\Filesystem\File;
 use \Joomla\CMS\Language\Text;
 use \Joomla\CMS\Table\Table as Table;
 use \Joomla\CMS\Versioning\VersionableTableInterface;
@@ -114,12 +114,13 @@ class UploadTable extends Table implements VersionableTableInterface, TaggableTa
         $array = $app->input->get('jform', array(), 'ARRAY');
 
         $this->file_name = "";
+        // Set by the upload form once the user has confirmed that existing files may be replaced
+        $overwrite = !empty($array['overwrite']);
 
         foreach ($files['file_name'] as $singleFile) {
             if (JDEBUG) {
                 $app->enqueueMessage('checking ' . $singleFile['name'], 'info');
             }
-            jimport('joomla.filesystem.file');
 
             // Check if the server found any error.
             $fileError = $singleFile['error'];
@@ -149,27 +150,37 @@ class UploadTable extends Table implements VersionableTableInterface, TaggableTa
                 }
             } else {
                 // Replace any special characters in the filename
-                jimport('joomla.filesystem.file');
                 $filename = File::stripExt($singleFile['name']);
                 $extension = File::getExt($singleFile['name']);
                 $working_filename = preg_replace("/[^A-Za-z0-9]/i", "-", $filename);
                 if ($working_filename != $filename) {
-                    $app->enqueueMessage($filename . ' contained illegal characters', 'warning');
+                    $app->enqueueMessage(htmlspecialchars($filename . '.' . $extension . ' renamed to ' . $working_filename . '.' . $extension
+                            . ' (only letters and numbers are allowed)', ENT_QUOTES, 'UTF-8'), 'warning');
                 }
-                $working_filename = $filename . '.' . $extension;
+                $working_filename = $working_filename . '.' . $extension;
                 $uploadPath = $this->target_folder . $working_filename;
 //                $app->enqueueMessage('Table: copying ' . $singleFile['name'] . ' to ' . $uploadPath, 'info');
                 if (file_exists($uploadPath)) {
-                    $action = ' overwritten';
+                    if (!$overwrite) {
+                        $app->enqueueMessage(htmlspecialchars($working_filename . ' already exists and has not been replaced.'
+                                . ' Upload it again and confirm, to replace it', ENT_QUOTES, 'UTF-8'), 'warning');
+                        continue;
+                    }
+                    $action = ' replaced';
                 } else {
                     $action = ' uploaded';
                 }
 
                 $fileTemp = $singleFile['tmp_name'];
 
-                if (File::upload($fileTemp, $uploadPath)) {
+                try {
+                    $uploaded = File::upload($fileTemp, $uploadPath);
+                } catch (\Exception $e) {
+                    $uploaded = false;
+                }
+                if ($uploaded) {
                     if (JDEBUG) {
-                        $app->enqueueMessage('Table: copying ' . $singleFile['name'] . ' to ' . $this->target_folder . $working_filename . $exists, 'info');
+                        $app->enqueueMessage('Table: copying ' . $singleFile['name'] . ' to ' . $this->target_folder . $working_filename . $action, 'info');
                     } else {
                         $app->enqueueMessage('File ' . $working_filename . $action, 'info');
                     }
@@ -179,7 +190,7 @@ class UploadTable extends Table implements VersionableTableInterface, TaggableTa
                 }
 
                 $this->file_name .= (!empty($this->file_name)) ? "," : "";
-                $this->file_name .= $filename;
+                $this->file_name .= $working_filename;
             }
         }
 
@@ -216,7 +227,6 @@ class UploadTable extends Table implements VersionableTableInterface, TaggableTa
                 if (JDEBUG) {
                     $app->enqueueMessage('checking ' . $singleFile['name'], 'info');
                 }
-                jimport('joomla.filesystem.file');
 
                 // Check if the server found any error.
                 $fileError = $singleFile['error'];
@@ -246,7 +256,6 @@ class UploadTable extends Table implements VersionableTableInterface, TaggableTa
                     }
                 } else {
                     // Replace any special characters in the filename
-                    jimport('joomla.filesystem.file');
                     $filename = File::stripExt($singleFile['name']);
                     $extension = File::getExt($singleFile['name']);
                     $filename = preg_replace("/[^A-Za-z0-9]/i", "-", $filename);
@@ -259,8 +268,13 @@ class UploadTable extends Table implements VersionableTableInterface, TaggableTa
                     }
                     $fileTemp = $singleFile['tmp_name'];
 
-                    if (!File::exists($uploadPath)) {
-                        if (!File::upload($fileTemp, $uploadPath)) {
+                    if (!is_file($uploadPath)) {
+                        try {
+                            $uploaded = File::upload($fileTemp, $uploadPath);
+                        } catch (\Exception $e) {
+                            $uploaded = false;
+                        }
+                        if (!$uploaded) {
                             $app->enqueueMessage('Error moving file', 'warning');
                             return false;
                         }

@@ -23,7 +23,7 @@ use Joomla\CMS\Tag\TaggableTableTrait;
 use \Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use \Joomla\CMS\Filter\OutputFilter;
-use \Joomla\CMS\Filesystem\File;
+use Joomla\Filesystem\File;
 use \Joomla\Registry\Registry;
 use \Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
 use \Joomla\CMS\Helper\ContentHelper;
@@ -219,7 +219,6 @@ class EmailTable extends Table implements VersionableTableInterface, TaggableTab
             $this->attachments = "";
 
             foreach ($files['attachments'] as $singleFile) {
-                jimport('joomla.filesystem.file');
 
                 // Check if the server found any error.
                 $fileError = $singleFile['error'];
@@ -261,7 +260,6 @@ class EmailTable extends Table implements VersionableTableInterface, TaggableTab
                     }
 
                     // Replace any special characters in the filename
-                    jimport('joomla.filesystem.file');
                     $filename = File::stripExt($singleFile['name']);
                     $extension = File::getExt($singleFile['name']);
                     $filename = preg_replace("/[^A-Za-z0-9]/i", "-", $filename);
@@ -269,8 +267,13 @@ class EmailTable extends Table implements VersionableTableInterface, TaggableTab
                     $uploadFile = JPATH_ROOT . $this->upload_path . $filename;
                     $fileTemp = $singleFile['tmp_name'];
 
-                    if (!File::exists($uploadFile)) {
-                        if (!File::upload($fileTemp, $uploadFile)) {
+                    if (!is_file($uploadFile)) {
+                        try {
+                            $uploaded = File::upload($fileTemp, $uploadFile);
+                        } catch (\Exception $e) {
+                            $uploaded = false;
+                        }
+                        if (!$uploaded) {
                             $app->enqueueMessage('Error moving file', 'warning');
 
                             return false;
@@ -343,17 +346,16 @@ class EmailTable extends Table implements VersionableTableInterface, TaggableTab
         $result = parent::delete($pk);
 
         if ($result) {
-            jimport('joomla.filesystem.file');
 
             $checkImageVariableType = gettype($this->attachments);
 
             switch ($checkImageVariableType) {
                 case 'string':
-                    File::delete(JPATH_ROOT . $this->upload_path . $this->attachments);
+                    $this->deleteFile(JPATH_ROOT . $this->upload_path . $this->attachments);
                     break;
                 default:
                     foreach ($this->attachments as $attachmentsFile) {
-                        File::delete(JPATH_ROOT . $this->upload_path . $attachmentsFile);
+                        $this->deleteFile(JPATH_ROOT . $this->upload_path . $attachmentsFile);
                     }
             }
         }
@@ -361,4 +363,18 @@ class EmailTable extends Table implements VersionableTableInterface, TaggableTab
         return $result;
     }
 
+    /**
+     * Deletes a file if it exists, ignoring failure (Joomla\Filesystem\File throws on failure)
+     */
+    private function deleteFile($path)
+    {
+        if (!is_file($path)) {
+            return;
+        }
+        try {
+            File::delete($path);
+        } catch (\Exception $e) {
+            // ignore: the file is left in place
+        }
+    }
 }

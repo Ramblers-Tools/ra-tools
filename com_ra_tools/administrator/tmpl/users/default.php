@@ -25,7 +25,7 @@ HTMLHelper::_('behavior.multiselect');
 $toolsHelper = new ToolsHelper;
 
 if (ComponentHelper::isEnabled('com_ra_mailman', true)) {
-    $target_edit = '/administrator/index.php?option=com_ra_mailman&task=profile.edit&id=';
+    $target_edit = 'administrator/index.php?option=com_ra_mailman&task=profile.edit&id=';
 }
 // Import CSS
 $wa = $this->document->getWebAssetManager();

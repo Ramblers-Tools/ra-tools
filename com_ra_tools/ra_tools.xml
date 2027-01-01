@@ -2,13 +2,13 @@
 <extension type="component" method="upgrade">
     <name>RA Tools</name>
     <element>com_ra_tools</element>
-    <creationDate>15 Dec 2026</creationDate>
+    <creationDate>21 Dec 2026</creationDate>
     <copyright>2024-2026 Ramblers Tools</copyright>
     <license>GNU General Public License version 3 or later; see LICENSE.txt</license>
     <author>Ramblers Tools</author>
     <authorEmail>support@ramblers.tools</authorEmail>
     <authorUrl>https://ramblers.tools</authorUrl>
-    <version>4.6.0</version>
+    <version>4.7.14</version>
     <description>Admin tools and member utilities for Ramblers groups</description>
     <changelogurl>https://raw.githubusercontent.com/Ramblers-Tools/ra-tools/main/changelog.xml</changelogurl>
     <updateservers>
@@ -62,10 +62,11 @@
         <filename>walksfinder.png</filename>            
     </media>
     <api>
-        <!-- Only the walks feed for the Ramblers Tools app. The clusters API in api/src is not
-             installed yet: its controller skips the permission check. -->
+        <!-- Only the walks feed for the Ramblers Tools app and the extension inventory for the product
+             scan. The clusters API in api/src is not installed yet: its controller skips the permission check. -->
         <files folder="api">
             <filename>src/Controller/WalksController.php</filename>
+            <filename>src/Controller/InventoryController.php</filename>
         </files>
     </api>
     <languages folder="site/languages">     

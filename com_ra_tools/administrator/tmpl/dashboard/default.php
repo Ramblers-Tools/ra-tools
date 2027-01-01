@@ -17,6 +17,8 @@
  * 05/12/26 CB show Member_roles
  * 07/12/26 CB Events: List of Profiles, if RA MailMan not active (access decided by RA Events)
  * 07/12/26 CB System Tools: link to Walk Notifiers
+ * 19/12/26 Claude RA Development: Builds removed (retired in RA Develop 2.0.5); its reports are under Reports
+ * 21/12/26 Claude RA Development: Product scans (moved from RA Develop's Reports, as it runs scans rather than reporting)
  */
 // No direct access
 \defined('_JEXEC') or die;
@@ -46,6 +48,7 @@ $sysToolsItems = [];
 if ($toolsHelper->isSuperuser()) { // (SUPERUSER ONLY)
     $sysToolsItems[] = ['label' => 'Standard Articles', 'url' => 'index.php?option=com_ra_tools&view=standardarticles'];
     $sysToolsItems[] = ['label' => 'API sites', 'url' => 'index.php?option=com_ra_tools&view=apisites'];
+    $sysToolsItems[] = ['label' => 'Product scan token', 'url' => 'index.php?option=com_ra_tools&view=scantoken'];
     $sysToolsItems[] = ['label' => 'Update Access permissions', 'url' => 'index.php?option=com_ra_tools&view=access_permissions'];
     $sysToolsItems[] = ['label' => 'Access Configuration Wizard', 'url' => 'index.php?option=com_ra_tools&task=system.AccessWizard'];
     if ((ComponentHelper::isEnabled('com_ra_events', true)) 
@@ -301,12 +304,10 @@ if (ComponentHelper::isEnabled('com_ra_develop', true)) {
     $developCanDo = ContentHelper::getActions('com_ra_develop');
 
     $developItems = [
-        ['label' => 'Summary of extensions', 'url' => 'index.php?option=com_ra_develop&task=extensions.listExtensions'],
-        ['label' => 'Builds', 'url' => 'index.php?option=com_ra_develop&view=builds'],
         ['label' => 'Products', 'url' => 'index.php?option=com_ra_develop&view=products'],
         ['label' => 'Extension Types', 'url' => 'index.php?option=com_ra_develop&view=extension_types'],
         ['label' => 'Extensions', 'url' => 'index.php?option=com_ra_develop&view=extensions'],
-        ['label' => 'Product by Organisations', 'url' => 'index.php?option=com_ra_develop&view=productusage'],
+        ['label' => 'Product scans', 'url' => 'index.php?option=com_ra_develop&view=scans'],
         ['label' => 'Reports', 'url' => 'index.php?option=com_ra_develop&view=reports'],
     ];
 

@@ -230,7 +230,6 @@ class AreaModel extends AdminModel {
      * @since   3.0.0
      */
     protected function prepareTable($table) {
-        jimport('joomla.filter.output');
 
         if (empty($table->id)) {
             // Set ordering to the last item if not set

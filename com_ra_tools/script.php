@@ -7,6 +7,7 @@
  * 15/09/25 CB version 3.4.0 - add title to ra_api_sites
  * 17/10/25 CB message if unable to delete file/folder
  * 03/11/25 CB use built in function to delete files and folders (3.4.5)
+ * 16/12/26 CB on install, set up the API user for the product scan (4.6.3)
  * 21/01/26 CB 3.5.1 correct ra_emails addressee_email
  * 17/06/26 CB api_sites: sub_system -> varchar(12)
  * 19/07/26 CB api_sites: sub_system -> varchar(20) (12 truncated existing data on upgrade)
@@ -14,14 +15,17 @@
  * 22/09/26 CB remove dependcies of plugins (needed by mailman)
  * 19/10/26 CB remove updateSites, updateGroups, schema checking
  * 09/11/26 CB Updates for Joomla 6 compatibility
+ * 19/12/26 RH repairGroupsTable: #__ra_groups may already exist from another extension (Ramblers-webs Calendar download)
+ * 21/12/26 Claude fewer messages: versions are reported once, by the package script; only warnings,
+ *          errors and changes made (table repairs, product scan user, old-version notice) remain
  */
 
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
-use Joomla\CMS\Filesystem\File;
-use Joomla\CMS\Filesystem\Folder;
+use Joomla\Filesystem\File;
+use Joomla\Filesystem\Folder;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
@@ -223,16 +227,6 @@ class Com_Ra_toolsInstallerScript {
     }
 
     public function install($parent): bool {
-        $this->message('Installing RA Tools (com_ra_tools).');
-        if (ComponentHelper::isEnabled('com_ra_tools', true)) {
-            try {
-                $installedVersion = $this->getInstalledComponentVersion();
-            } catch (\RuntimeException $exception) {
-                return $this->fail($exception->getMessage());
-            }
-
-            $this->message('com_ra_tools found, version ' . ($installedVersion ?? 'not recorded') . '.');
-        }
         return true;
     }
 
@@ -245,24 +239,44 @@ class Com_Ra_toolsInstallerScript {
             return true;
         }
 
-        try {
-            $installedVersion = $this->getInstalledComponentVersion();
-        } catch (\RuntimeException $exception) {
-            return $this->fail($exception->getMessage());
+        $this->repairGroupsTable();
+        if ($type == 'install') {
+            $this->setUpScanUser();
         }
-
-        $this->message('com_ra_tools is now at ' . ($installedVersion ?? 'not recorded') . '.');
         if ($this->reconfigure_message == true) {
-            $this->message('Version was originally ' . $this->current_version
-                    . '; version ' . self::VERSION_REQUIRING_NO_PROCESSING
-                    . ' or later is required to skip upgrade processing.');
-            $this->red('Please review and update the configuration settings for com_ra_tools.');
+            $this->red('Updated from com_ra_tools ' . $this->current_version . ' (before '
+                    . self::VERSION_REQUIRING_NO_PROCESSING . '): please review the configuration settings for com_ra_tools.');
         }
         return true;
     }
 
+    /**
+     * Creates the API user that ramblers.tools uses for the product scan. Existing sites run
+     * php cli/joomla.php ra_tools:scanuser instead. A failure is reported but does not stop the install.
+     */
+    private function setUpScanUser(): void {
+        $helperClass = 'Ramblers\\Component\\Ra_tools\\Administrator\\Helpers\\ScanUserHelper';
+        if (!class_exists($helperClass)) {
+            // The component's namespace may not be registered yet during its own install
+            $file = JPATH_ADMINISTRATOR . '/components/com_ra_tools/src/Helpers/ScanUserHelper.php';
+            if (!is_file($file)) {
+                return;
+            }
+            require_once $file;
+        }
+        try {
+            $helper = new $helperClass();
+            $helper->ensure();
+            foreach ($helper->getMessages() as $message) {
+                $this->message('Product scan: ' . $message);
+            }
+        } catch (\Throwable $e) {
+            Factory::getApplication()->enqueueMessage('Product scan user not set up (' . $e->getMessage()
+                    . '). Run php cli/joomla.php ra_tools:scanuser later', 'warning');
+        }
+    }
+
     public function preflight($type, $parent): bool {
-        $this->message('Preflight RA Tools component (type=' . $type . ').');
         if ($type == 'uninstall') {
             return true;
         }
@@ -273,40 +287,100 @@ class Com_Ra_toolsInstallerScript {
             } catch (\RuntimeException $exception) {
                 return $this->fail($exception->getMessage());
             }
-
-            if ($this->current_version === null) {
-                $this->message('Installer could not find readable version information for com_ra_tools.');
-            }
-
-            $this->message('com_ra_tools already present, version=' . $this->current_version . '.');
         }
 
         if ($type == 'install') {
             return true;
         }
 
-        if ($this->current_version === null) {
-            $this->message('Installer could not find the existing com_ra_tools installation.');
-        }
-
-        $this->reconfigure_message = false;
+        // Upgrading from a version before VERSION_REQUIRING_NO_PROCESSING: postflight says so, once
+        $this->reconfigure_message = $this->current_version !== null
+                && version_compare($this->current_version, self::VERSION_REQUIRING_NO_PROCESSING, 'lt');
         $this->deleteFiles[] = 'components/com_ra_tools/tmpl/emailform/default.xml';
-        if (version_compare($this->current_version, self::VERSION_REQUIRING_NO_PROCESSING, 'ge')) {
-            $this->message('Current version is ' . $this->current_version
-                    . '; no additional processing required.');
-        } else {
-            $this->message('Version was originally ' . $this->current_version
-                    . '; version ' . self::VERSION_REQUIRING_NO_PROCESSING
-                    . ' or later is required to skip upgrade processing.');
-
-
-        }
 
         return true;
     }
 
     public function red($text) {
         Factory::getApplication()->enqueueMessage($text, 'warning');
+    }
+
+    /**
+     * Make #__ra_groups usable by RA Tools whoever created it.
+     *
+     * Another extension (the Ramblers-webs Calendar download component) also uses #__ra_groups,
+     * with only id, code, name and a generated description. If it was there first, the install SQL's
+     * CREATE TABLE IF NOT EXISTS leaves it alone, so RA Tools' columns are missing. This adds any
+     * missing columns and lets details, website and co_url be empty, so that the other extension
+     * can still insert rows with just code and name. Columns RA Tools does not use are left alone.
+     * A failure is reported but does not stop the install.
+     */
+    private function repairGroupsTable(): void {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $table = $db->replacePrefix('#__ra_groups');
+
+        try {
+            $query = $db->getQuery(true)
+                    ->select($db->quoteName(['COLUMN_NAME', 'IS_NULLABLE', 'CHARACTER_MAXIMUM_LENGTH']))
+                    ->from($db->quoteName('information_schema.COLUMNS'))
+                    ->where($db->quoteName('TABLE_SCHEMA') . ' = DATABASE()')
+                    ->where($db->quoteName('TABLE_NAME') . ' = :table')
+                    ->bind(':table', $table);
+            $columns = $db->setQuery($query)->loadObjectList('COLUMN_NAME');
+            if (empty($columns)) {
+                return;
+            }
+
+            // Column => definition, in RA Tools' order
+            $wanted = [
+                'area_id' => 'INT NOT NULL DEFAULT 1',
+                'code' => '',
+                'name' => '',
+                'bespoke' => "VARCHAR(1) NOT NULL DEFAULT '0'",
+                'details' => 'MEDIUMTEXT NULL',
+                'group_type' => "VARCHAR(1) NOT NULL DEFAULT 'G'",
+                'website' => 'VARCHAR(250) NULL',
+                'co_url' => 'VARCHAR(250) NULL',
+                'latitude' => 'DECIMAL(14,12) NOT NULL DEFAULT 0',
+                'longitude' => 'DECIMAL(14,12) NOT NULL DEFAULT 0',
+                'state' => 'INT NULL DEFAULT 0',
+                'created' => 'DATETIME NULL DEFAULT NULL',
+                'created_by' => 'INT NULL DEFAULT 0',
+                'modified' => 'DATETIME NULL DEFAULT NULL',
+                'modified_by' => 'INT NULL DEFAULT 0',
+                'checked_out' => 'INT UNSIGNED NULL',
+                'checked_out_time' => 'DATETIME NULL DEFAULT NULL',
+            ];
+
+            $changes = [];
+            $after = 'id';
+            foreach ($wanted as $column => $definition) {
+                if (!isset($columns[$column])) {
+                    if ($definition !== '') {
+                        $changes[] = 'ADD ' . $db->quoteName($column) . ' ' . $definition
+                                . ' AFTER ' . $db->quoteName($after);
+                    }
+                } elseif (in_array($column, ['details', 'website', 'co_url'], true)
+                        && $columns[$column]->IS_NULLABLE === 'NO') {
+                    $changes[] = 'MODIFY ' . $db->quoteName($column) . ' ' . $definition;
+                } elseif ($column === 'name' && (int) $columns[$column]->CHARACTER_MAXIMUM_LENGTH < 100) {
+                    // The other extension's name is char(80); RA Tools stores names up to 100
+                    $changes[] = 'MODIFY ' . $db->quoteName('name') . ' VARCHAR(100) NOT NULL';
+                }
+                if (isset($columns[$column]) || $definition !== '') {
+                    $after = $column;
+                }
+            }
+            if (empty($changes)) {
+                return;
+            }
+
+            $db->setQuery('ALTER TABLE ' . $db->quoteName($table) . ' ' . implode(', ', $changes))->execute();
+            $this->message('Table ' . $table . ' updated for RA Tools: ' . count($changes) . ' column change(s).');
+        } catch (\RuntimeException $exception) {
+            Factory::getApplication()->enqueueMessage('Could not update table ' . $table
+                    . ' for RA Tools: ' . $exception->getMessage(), 'warning');
+        }
     }
 
     public function uninstall($parent): bool {
@@ -317,12 +391,11 @@ class Com_Ra_toolsInstallerScript {
             $installedVersion = null;
         }
 
-        echo '<p>Uninstalling RA Tools (com_ra_tools) version=' . ($installedVersion ?? 'not recorded') . '<br>';
+        $this->message('Uninstalling com_ra_tools ' . ($installedVersion ?? '(version not recorded)'));
         return true;
     }
 
     public function update($parent): bool {
-        $this->message('Updating RA Tools (com_ra_tools)');
         return true;
     }
 

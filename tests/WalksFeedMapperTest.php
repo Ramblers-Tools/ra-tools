@@ -62,6 +62,16 @@ check($w['start_point'] === [
     'description' => "Pool Bank car park.\nFree parking.", 'postcode' => 'SK10 5JH',
     'grid_ref' => 'SJ93557750', 'latitude' => 53.29, 'longitude' => -2.10,
 ], 'start point: ' . json_encode($w['start_point']));
+check(!isset($w['end_point']), 'no end point for a circular walk');
+$lin = WalksFeedMapper::walk(walk(['shape' => 'linear', 'end_location' => [
+    'latitude' => 53.054552, 'longitude' => -2.302228,
+    'grid_reference_6' => 'SJ798508', 'grid_reference_8' => null,
+    'postcode' => 'ST7 8DE', 'description' => 'Church Street CP, Audley.',
+]]), $page);
+check($lin['end_point'] === [
+    'description' => 'Church Street CP, Audley.', 'postcode' => 'ST7 8DE',
+    'grid_ref' => 'SJ798508', 'latitude' => 53.054552, 'longitude' => -2.302228,
+], 'end point of a linear walk: ' . json_encode($lin['end_point']));
 check($w['leader'] === [
     'name' => 'Sam P.', 'phone' => '01625 000000',
     'contact_url' => 'https://www.ramblers.org.uk/go-walking/group-walks/bollington#contact',

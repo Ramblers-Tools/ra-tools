@@ -35,6 +35,9 @@
  * 06/12/26 CB iconTaskButton renamed buildTaskIcon, takes component, validates parameters, adds aria-label
  * 07/12/26 CB sendEmail uses RA Delivery only if it is enabled and configured, otherwise the Joomla mailer
  * 09/12/26 CB checkUsergroup rewritten: public, returns the group id, finds Public by parent_id, optionally adds to Special
+ * 15/12/26 CB displayTypeOverride and displayTypeButton: switch walks between list and map (issue #110)
+ * 16/12/26 CB showExtensions removed: replaced by ExtensionsReport, which reads the ramblers.tools catalogue
+ * 19/12/26 RH buildLink and showLiteral: internal links and images use Uri::root(true), so sites in a subfolder work
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -118,6 +121,45 @@ class ToolsHelper {
         $class = $this->lookupColourCode($colour, 'B');
         //       echo "colour=$colour, code=$code, class=$class<br>";
         return $this->buildLink($url, $text, $newWindow, $class);
+    }
+
+    /**
+     * The walks display types that may be chosen from the URL (display_type=...).
+     * Others (csv, printed, leaders ...) can only be chosen in the menu item.
+     */
+    public const URL_DISPLAY_TYPES = ['simple', 'map'];
+
+    /**
+     * display_type from the URL if it is one of URL_DISPLAY_TYPES, otherwise $default
+     * (the value from the menu item, component settings or user state)
+     */
+    public static function displayTypeOverride($default) {
+        $requested = Factory::getApplication()->getInput()->getCmd('display_type', '');
+
+        return in_array($requested, self::URL_DISPLAY_TYPES, true) ? $requested : $default;
+    }
+
+    /**
+     * Button to show the walks again as a map (when shown as a simple list) or as a
+     * simple list (when shown as a map), calling the current page with display_type
+     * changed, so Itemid, group, day etc. carry over. Blank for any other display type.
+     */
+    public function displayTypeButton($displayType) {
+        if ($displayType === 'simple') {
+            $switchTo = 'map';
+            $label = 'Show as map';
+        } elseif ($displayType === 'map') {
+            $switchTo = 'simple';
+            $label = 'Show as list';
+        } else {
+            return '';
+        }
+        // A copy, so the current request's URI is not changed for anything else that uses it
+        $uri = clone Uri::getInstance();
+        $uri->setVar('display_type', $switchTo);
+        $url = htmlspecialchars($uri->toString(), ENT_QUOTES, 'UTF-8');
+
+        return '<div class="mt-3">' . $this->buildButton($url, $label, false, 'mintcake') . '</div>';
     }
 
     public function buildDashboardReportBlock($title, array $links, $newWindow = false) {
@@ -251,8 +293,8 @@ class ToolsHelper {
     }
 
     static function buildLink($url, $text, $newWindow = 0, $class = "") {
-        // If called for an internal link, URL should start with a leading /
-        // If ommitted, a / is added
+        // Internal links (index.php? or administrator/) are made relative to the site root,
+        // so they still work when Joomla is installed in a subfolder (e.g. example.com/test/site)
         $q = chr(34);
         $out = PHP_EOL . "<a ";
 //        echo "BuildLink: url = $url, substr=" . substr($url, 0, 4) . ", text=$text, root=" . Uri::root() . "<br>";
@@ -262,7 +304,7 @@ class ToolsHelper {
         $out .= " href=" . $q;
         //       echo substr($url, 0, 14);
         if ((substr($url, 0, 14) == 'administrator/') || (substr($url, 0, 10) == 'index.php?')) {
-            $out .= '/';
+            $out .= Uri::root(true) . '/';
         }
         $out .= $url . $q;
         if ($newWindow) {
@@ -722,51 +764,59 @@ class ToolsHelper {
     }
 
     function createAuditRecord($field_name, $old_value, $new_value, $object_id, $table) {
-//        echo "Helper::createAudit:$table - $field_name: id=$object_id ,$old_value -> $new_value <br>";
+        $old_value = (string) ($old_value ?? '');
+        $new_value = (string) ($new_value ?? '');
+
         if (trim($old_value) == trim($new_value)) {
+            return;
+        }
 
+        if (preg_match('/\A[a-zA-Z0-9_]+\z/', $table) !== 1) {
+            $this->error = 'Invalid audit table name';
+
+            return false;
+        }
+
+        if (trim($old_value) == '') {
+            $record_type = 'A';
+            $field_value = $new_value;
+        } elseif (trim($new_value) == '') {
+            $record_type = 'D';
+            $field_value = $old_value;
         } else {
-            if (trim($old_value) == "") {
-                $record_type = "A";
-                $field_value = $new_value;
-            } else {
-                if (trim($new_value) == "") {
-                    $record_type = "D";
-                    $field_value = $old_value;
-                } else {
-                    $record_type = "U";
-                    $field_value = $old_value . "->" . $new_value;
-                }
-            }
+            $record_type = 'U';
+            $field_value = $old_value . '->' . $new_value;
+        }
 
-            $sql = "INSERT INTO #__" . $table . "_audit ( ";
-            $sql .= "date_amended,";
-            $sql .= "object_id,";
-            $sql .= "field_name,";
-            $sql .= "record_type,";
-            $sql .= "field_value) Values (";
-            $sql .= "'" . date("Y") . "-" . date("m") . "-" . date("d") . " ";
-            $sql .= date("H") . ":" . date("i") . ":" . date("s") . "',";
-            $sql .= (INT) $object_id . ",";
-            $sql .= "'" . $this->db->quote($field_name) . "',";
-            $sql .= "'" . $this->db->quote($record_type) . "',";
-//      $sql .= "'" & gTool.CheckApostrophy(Left$(strFieldValue, 100)) & "',"
-            if (strpos($field_value, "'") > 0) {
-//             echo chr(92) . "|" ;
-                $sql .= "'" . substr($field_value, 0, strpos($field_value, "'"));
-                $sql .= "|";
-                $sql .= substr($field_value, strpos($field_value, "'") + 1) . "')";
-            } else {
-                $sql .= "'" . HTMLSpecialChars($field_value) . "')";
-            }
-//            echo "DatabaseAccess; CreateAuditRecord $sql<br>";
-            if ($this->executeCommand($sql)) {
-                $this->message = "CreateAudit: Updated $field_name for record $object_id in table $table: old=" . $old_value . ", new=" . $new_value;
-                return 1;
-            } else {
-                $this->message .= "<br>$sql";
-                return 1;
-            }
+        $db = $this->db;
+        $query = $db->getQuery(true)
+            ->insert($db->quoteName('#__' . $table . '_audit'))
+            ->columns($db->quoteName([
+                'date_amended',
+                'object_id',
+                'field_name',
+                'record_type',
+                'field_value',
+            ]))
+            ->values(implode(',', [
+                $db->quote(date('Y-m-d H:i:s')),
+                (int) $object_id,
+                $db->quote($field_name),
+                $db->quote($record_type),
+                $db->quote($field_value),
+            ]));
+
+        try {
+            $db->setQuery($query)->execute();
+            $this->message = 'CreateAudit: Updated ' . $field_name . ' for record ' . $object_id
+                . ' in table ' . $table . ': old=' . $old_value . ', new=' . $new_value;
+
+            return 1;
+        } catch (\Exception $exception) {
+            $this->error = $exception->getCode() . ' ' . $exception->getMessage();
+            $this->message .= '<br>' . $this->error;
+
+            return false;
         }
     }
 
@@ -2154,61 +2204,6 @@ class ToolsHelper {
         }
     }
 
-    public function showExtensions() {
-        $this->toolsTable->add_header('Type,Name,Element,Enabled,Version,DB version,id');
-        $extensions = array(
-            'tpl_hydrogen_ramblers',
-            'com_hy_schema',
-            'com_ra_decode',
-            'com_ra_events',
-            'com_ra_mailman',
-            'com_ra_paths',
-            'com_ra_tools',
-            'com_ra_walks',
-            'com_ra_wf',
-            'mod_ra_calendar_download',
-            'mod_ra_events',
-            'mod_ra_paths',
-            'mod_ra_walks',
-            'mod_rafooter',
-            'mod_raheader',
-            'ra_events',
-            'ra_eventscli',
-            'ra_mailman',
-            'ramblers',
-            'ramblerswalks',
-        );
-        $sql = 'SELECT e.extension_id, e.name, e.type, e.element, e.enabled, ';
-        $sql .= 'e.manifest_cache, s.version_id ';
-        $sql .= 'FROM #__extensions as e ';
-        $sql .= 'LEFT JOIN #__schemas AS s ON s.extension_id = e.extension_id ';
-        $sql .= 'WHERE element="';
-        foreach ($extensions as $extension) {
-//    echo '<h3>' . $extension . '</h3>';
-//    echo $sql . $extension . '"';
-            $rows = $this->getRows($sql . $extension . '"');
-            if (!is_null($rows)) {
-                foreach ($rows as $row) {
-                    $cache = $row->manifest_cache;
-                    $pos = strpos($cache, 'version');
-                    $temp = substr($cache, $pos + 10);
-                    $pos = strpos($temp, '"');
-                    $this->toolsTable->add_item($row->type);
-                    $this->toolsTable->add_item($row->name);
-                    $this->toolsTable->add_item($row->element);
-                    $this->toolsTable->add_item($row->enabled);
-                    $this->toolsTable->add_item(substr($temp, 0, $pos));
-                    $this->toolsTable->add_item($row->version_id);
-                    $this->toolsTable->add_item($row->extension_id);
-                    $this->toolsTable->generate_line();
-                }
-            }
-        }
-
-
-        $this->toolsTable->generate_table();
-    }
-
     private function showLists($id) {
         $sql = ' FROM #__ra_mail_lists AS l ';
         $sql .= 'INNER JOIN #__ra_mail_subscriptions AS s ON s.list_id = l.id ';
@@ -2231,9 +2226,9 @@ class ToolsHelper {
 
     private function showLiteral($value) {
         if ($value) {
-            return '<img src="/media/com_ra_tools/tick.png" width="20" height="20">' . 'Permitted';
+            return '<img src="' . Uri::root(true) . '/media/com_ra_tools/tick.png" width="20" height="20">' . 'Permitted';
         } else {
-            return '<img src="/media/com_ra_tools/cross.png" width="20" height="20">' . 'Denied';
+            return '<img src="' . Uri::root(true) . '/media/com_ra_tools/cross.png" width="20" height="20">' . 'Denied';
         }
     }
 

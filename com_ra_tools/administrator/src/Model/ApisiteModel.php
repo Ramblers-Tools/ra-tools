@@ -235,7 +235,6 @@ class ApisiteModel extends AdminModel {
      * @since   2.1.0
      */
     protected function prepareTable($table) {
-        jimport('joomla.filter.output');
 
         if (empty($table->id)) {
             // Set ordering to the last item if not set

@@ -12,6 +12,8 @@
  * 20/01/26 CB show radius distance as miles
  * 21/02/26 CB correct selection of group from menu
  * 10/08/26 CB use search radius from component params, not menu params
+ * 15/12/26 CB display_type from the URL (simple or map) takes precedence, and is kept for the
+ *             other days (issue #110)
  */
 
 namespace Ramblers\Component\Ra_tools\Site\View\Programme_day;
@@ -122,6 +124,13 @@ class HtmlView extends BaseHtmlView {
             } elseif ($this->group_type == "list") {
                 $this->group = $params->get('group_list');
             }
+        }
+        // A list or map chosen with the button at the foot of the page overrides the setting,
+        // and is remembered when another day is chosen
+        $override = ToolsHelper::displayTypeOverride($this->display_type);
+        if ($override !== $this->display_type) {
+            $this->display_type = $override;
+            $app->setUserState($context . 'display_type', $this->display_type);
         }
         if (JDEBUG) {
             echo 'filter_type=' . $this->filter_type . "<br>";

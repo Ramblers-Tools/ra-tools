@@ -3,11 +3,14 @@
 	<section name="component">
 		<action name="core.admin" title="JACTION_ADMIN" description="JACTION_ADMIN" />
 		<action name="core.manage" title="JACTION_MANAGE" description="JACTION_MANAGE" />
+		<action name="core.api" title="JACTION_API" description="JACTION_API" />
 		<action name="core.create" title="JACTION_CREATE" description="JACTION_CREATE" />
 		<action name="core.delete" title="JACTION_DELETE" description="JACTION_DELETE" />
 		<action name="core.edit" title="JACTION_EDIT" description="JACTION_EDIT" />
 		<action name="core.edit.state" title="JACTION_EDITSTATE" description="JACTION_EDITSTATE" />
 		<action name="core.edit.own" title="JACTION_EDITOWN" description="JACTION_EDITOWN" />
+		<action name="ra_tools.inventory" title="Report installed extensions"
+			description="Allows the product scan run from ramblers.tools to read, through the API, the versions of Ramblers extensions installed on this site" />
 	</section>
     
 </access>

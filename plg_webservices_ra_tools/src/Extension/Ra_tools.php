@@ -63,6 +63,19 @@ class Ra_tools extends CMSPlugin implements SubscriberInterface
             ]
         ));
 
+        // The extension inventory for the product scan run from ramblers.tools. Not public: it needs the
+        // API token of a user with the RA Tools permission "Report installed extensions".
+        $router->addRoute(new Route(
+            ['GET'],
+            'v1/ra_tools/inventory',
+            'inventory.report',
+            [],
+            [
+                'component' => 'com_ra_tools',
+                'format' => ['application/json', 'application/vnd.api+json'],
+            ]
+        ));
+
         // Create CRUD routes for clusters
         $router->createCRUDRoutes(
             'v1/ra_tools/clusters',

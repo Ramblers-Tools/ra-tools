@@ -23,7 +23,7 @@ use Joomla\CMS\Tag\TaggableTableTrait;
 use \Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use \Joomla\CMS\Filter\OutputFilter;
-use \Joomla\CMS\Filesystem\File;
+use Joomla\Filesystem\File;
 use \Joomla\Registry\Registry;
 use \Joomla\CMS\Helper\ContentHelper;
 use \Ramblers\Component\Ra_tools\Administrator\Helpers\ToolsHelper;
@@ -244,17 +244,16 @@ class NationTable extends Table implements VersionableTableInterface, TaggableTa
         $result = parent::delete($pk);
 
         if ($result) {
-            jimport('joomla.filesystem.file');
 
             $checkImageVariableType = gettype($this->attachment);
 
             switch ($checkImageVariableType) {
                 case 'string':
-                    File::delete(JPATH_ROOT . '/com_ra_tools/' . $this->attachment);
+                    $this->deleteFile(JPATH_ROOT . '/com_ra_tools/' . $this->attachment);
                     break;
                 default:
                     foreach ($this->attachment as $attachmentFile) {
-                        File::delete(JPATH_ROOT . '/com_ra_tools/' . $attachmentFile);
+                        $this->deleteFile(JPATH_ROOT . '/com_ra_tools/' . $attachmentFile);
                     }
             }
         }
@@ -262,4 +261,18 @@ class NationTable extends Table implements VersionableTableInterface, TaggableTa
         return $result;
     }
 
+    /**
+     * Deletes a file if it exists, ignoring failure (Joomla\Filesystem\File throws on failure)
+     */
+    private function deleteFile($path)
+    {
+        if (!is_file($path)) {
+            return;
+        }
+        try {
+            File::delete($path);
+        } catch (\Exception $e) {
+            // ignore: the file is left in place
+        }
+    }
 }

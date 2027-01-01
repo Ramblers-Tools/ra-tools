@@ -12,6 +12,7 @@
  * 29/09/24 CB force names into ascending order,replace JPATH_SITE by JPATH_ROOT
  * 08/10/24 CB correct access permissions, change label on button
  * 23/10/24 CB correct lookup of canSave
+ * 15/12/26 CB ask before replacing a file that already exists
  */
 // No direct access
 defined('_JEXEC') or die;
@@ -101,12 +102,65 @@ if (!$this->canDo->get('core.create')) {
             </div>
         </div>
 
+        <input type="hidden" name="jform[overwrite]" id="jform_overwrite" value="0"/>
         <input type="hidden" name="option" value="com_ra_tools"/>
         <input type="hidden" name="task"
                value="upload.save"/>
                <?php echo HTMLHelper::_('form.token'); ?>
     </form>
 </div>
+<?php
+// Names of the files already in the target folder, so the user can be asked before one is replaced
+$existing = [];
+if (is_dir($working_folder)) {
+    foreach (scandir($working_folder) as $entry) {
+        if (is_file($working_folder . $entry)) {
+            $existing[] = $entry;
+        }
+    }
+}
+?>
+<script>
+    (function () {
+        const existing = <?php echo json_encode($existing, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        const form = document.getElementById('form-upload');
+        const input = document.getElementById('jform_file_name');
+        const overwrite = document.getElementById('jform_overwrite');
+        if (!form || !input || !overwrite) {
+            return;
+        }
+        // The same renaming as UploadTable::store: each byte of a character that is not a letter or number becomes a hyphen
+        const encoder = new TextEncoder();
+        const savedName = function (name) {
+            const dot = name.lastIndexOf('.');
+            const stem = dot === -1 ? name : name.substring(0, dot);
+            const ext = dot === -1 ? '' : name.substring(dot + 1);
+            const clean = Array.from(stem).map(function (c) {
+                return /[A-Za-z0-9]/.test(c) ? c : '-'.repeat(encoder.encode(c).length);
+            }).join('');
+            return clean + '.' + ext;
+        };
+        form.addEventListener('submit', function (event) {
+            overwrite.value = '0';
+            const clashes = Array.from(input.files || []).map(function (file) {
+                return savedName(file.name);
+            }).filter(function (name) {
+                return existing.indexOf(name) !== -1;
+            });
+            if (clashes.length === 0) {
+                return;
+            }
+            const message = (clashes.length === 1 ? clashes[0] + ' already exists.' : 'These files already exist:\n' + clashes.join('\n'))
+                    + '\n\nReplace ' + (clashes.length === 1 ? 'it' : 'them') + '?';
+            if (window.confirm(message)) {
+                overwrite.value = '1';
+            } else {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        }, true);
+    })();
+</script>
 <?php
 if ($list_files != '1') {
     return true;

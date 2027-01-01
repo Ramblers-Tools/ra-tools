@@ -18,6 +18,8 @@
  * 19/01/26 CB Changes to implement new radius selection
  * 20/01/26 CB show radius distance as miles
  * 22/01/26 CB show extra_filter
+ * 15/12/26 CB group column for a list of groups ($this->group_type); intro shown once;
+ *             Show as map / Show as list (issue #110)
  */
 // No direct access
 defined('_JEXEC') or die;
@@ -123,10 +125,7 @@ switch ($this->display_type) {
         $display = new RJsonwalksStdFulldetails();
 }
 
-if ($intro != '') {
-    echo $intro . "<br>";
-}
-if ($group_type == "list") {
+if ($this->group_type == "list") {
     $display->displayGroup = true;
 }
 
@@ -134,6 +133,7 @@ $display->displayGradesIcon = false;
 $display->emailDisplayFormat = 2;      // don't show actual email addresses
 
 $objFeed->Display($display);           // display walks information
+echo $this->toolsHelper->displayTypeButton($this->display_type);
 if (($this->show_criteria == '2')
         OR (($this->show_criteria == '1') AND ($this->user->id > 0))) {
 

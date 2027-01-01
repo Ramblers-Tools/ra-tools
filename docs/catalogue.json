@@ -1,0 +1,149 @@
+{
+    "meta": {
+        "format": 1,
+        "generated": "2026-12-16T12:00:00Z",
+        "source": "https://ramblers.tools",
+        "note": "First copy, written by hand from the package manifests and GitHub releases. RA Develop will generate it from ra_products and ra_extensions."
+    },
+    "data": [
+        {
+            "type": "products",
+            "id": "ra-tools",
+            "attributes": {
+                "name": "RA Tools",
+                "repository": "ra-tools",
+                "url": "https://github.com/Ramblers-Tools/ra-tools",
+                "latest_version": "4.6.0",
+                "latest_published": "2026-12-15",
+                "extensions": [
+                    {"id": "package:pkg_ra_tools", "name": "RA Tools package", "main": true},
+                    {"id": "component:com_ra_tools", "name": "RA Tools"},
+                    {"id": "module:mod_ra_tools", "name": "RA Tools Sidebar"},
+                    {"id": "module:mod_ra_facebook", "name": "RA Facebook"},
+                    {"id": "plugin.ajax:ra_selectgroup", "name": "Ajax - RA Select Group"},
+                    {"id": "plugin.webservices:ra_tools", "name": "Web Services - RA Tools"},
+                    {"id": "plugin.console:ra_housekeeping", "name": "RA Housekeeping"},
+                    {"id": "plugin.finder:ra_toolswalks", "name": "Smart Search - RA Tools Walks"},
+                    {"id": "plugin.system:ra_tools", "name": "System - RA Tools"},
+                    {"id": "plugin.user:ra_profiles", "name": "User - RA Profiles"},
+                    {"id": "template:ra_tools_admin", "name": "RA Tools administrator template"}
+                ]
+            }
+        },
+        {
+            "type": "products",
+            "id": "ra-events",
+            "attributes": {
+                "name": "RA Events",
+                "repository": "ra-events",
+                "url": "https://github.com/Ramblers-Tools/ra-events",
+                "latest_version": null,
+                "latest_published": null,
+                "extensions": [
+                    {"id": "package:pkg_ra_events", "name": "RA Events package", "main": true},
+                    {"id": "component:com_ra_events", "name": "RA Events"},
+                    {"id": "module:mod_ra_events", "name": "RA Events Sidebar"},
+                    {"id": "plugin.webservices:ra_events", "name": "Web Services - RA Events"},
+                    {"id": "plugin.console:ra_eventscli", "name": "RA Events - Batch Processing"}
+                ]
+            }
+        },
+        {
+            "type": "products",
+            "id": "ra-mailman",
+            "attributes": {
+                "name": "RA MailMan",
+                "repository": "ra-mailman",
+                "url": "https://github.com/Ramblers-Tools/ra-mailman",
+                "latest_version": "5.2.0",
+                "latest_published": "2026-12-15",
+                "extensions": [
+                    {"id": "package:pkg_ra_mailman", "name": "RA MailMan package", "main": true},
+                    {"id": "component:com_ra_mailman", "name": "RA MailMan"},
+                    {"id": "module:mod_ra_mailman", "name": "RA MailMan module"},
+                    {"id": "plugin.console:ra_mailman", "name": "RA MailMan - Batch Processing"}
+                ]
+            }
+        },
+        {
+            "type": "products",
+            "id": "ra-members",
+            "attributes": {
+                "name": "RA Members",
+                "repository": "ra-members",
+                "url": "https://github.com/Ramblers-Tools/ra-members",
+                "latest_version": null,
+                "latest_published": null,
+                "extensions": [
+                    {"id": "package:pkg_ra_members", "name": "RA Members package", "main": true},
+                    {"id": "component:com_ra_members", "name": "RA Members"},
+                    {"id": "plugin.console:ra_members", "name": "RA Members - Batch Processing"}
+                ]
+            }
+        },
+        {
+            "type": "products",
+            "id": "ra-delivery",
+            "attributes": {
+                "name": "RA Delivery",
+                "repository": "ra-delivery",
+                "url": "https://github.com/Ramblers-Tools/ra-delivery",
+                "latest_version": "1.0.16",
+                "latest_published": "2026-10-21",
+                "extensions": [
+                    {"id": "package:pkg_ra_delivery", "name": "RA Delivery package", "main": true},
+                    {"id": "component:com_ra_delivery", "name": "RA Delivery"},
+                    {"id": "plugin.console:ra_delivery", "name": "RA Delivery - Batch Processing"}
+                ]
+            }
+        },
+        {
+            "type": "products",
+            "id": "ra-setup",
+            "attributes": {
+                "name": "RA Setup",
+                "repository": "ra-setup",
+                "url": "https://github.com/Ramblers-Tools/ra-setup",
+                "latest_version": null,
+                "latest_published": null,
+                "extensions": [
+                    {"id": "component:com_ra_setup", "name": "RA Setup", "main": true}
+                ]
+            }
+        },
+        {
+            "type": "products",
+            "id": "ra-sso",
+            "attributes": {
+                "name": "RA SSO",
+                "repository": "ra-sso",
+                "url": "https://github.com/Ramblers-Tools/ra-sso",
+                "latest_version": "2.0.5",
+                "latest_published": "2026-07-23",
+                "extensions": [
+                    {"id": "package:pkg_ra_sso_login", "name": "RA SSO package", "main": true},
+                    {"id": "component:com_ra_sso", "name": "RA SSO"},
+                    {"id": "library:ra_sso", "name": "RA SSO library"},
+                    {"id": "plugin.system:ra_sso", "name": "System - RA SSO"},
+                    {"id": "plugin.system:ra_sso_error_redirect", "name": "System - RA SSO Error Redirect"},
+                    {"id": "plugin.webservices:ra_sso", "name": "Web Services - RA SSO"}
+                ]
+            }
+        },
+        {
+            "type": "products",
+            "id": "ra-treasurer",
+            "attributes": {
+                "name": "RA Treasurer",
+                "repository": "ra-treasurer",
+                "url": "https://github.com/Ramblers-Tools/ra-treasurer",
+                "latest_version": "1.1.4",
+                "latest_published": "2026-12-07",
+                "extensions": [
+                    {"id": "package:pkg_ra_treasurer", "name": "RA Treasurer package", "main": true},
+                    {"id": "component:com_ra_treasurer", "name": "RA Treasurer"}
+                ]
+            }
+        }
+    ]
+}

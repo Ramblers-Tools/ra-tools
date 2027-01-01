@@ -28,6 +28,7 @@
  * 28/11/26 CB contact, emailContact, walkLeader: id read with getInt
  * 14/12/26 CB processEmail: link from the walks notifier email opens view Notifier, where a guest
  *             can change the addressee's preferences without logging in
+ * 19/12/26 CB processEmail: the link in an invitation (view Notifier_invite) says set up, not change
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Controller;
@@ -403,6 +404,9 @@ class SystemController extends FormController {
             $message = 'Hi ' . htmlspecialchars($user->name, ENT_QUOTES, 'UTF-8') . ', ';
             if ($details->reference_id > 0 && is_null(NotifierHelper::getPreferences((int) $user->id))) {
                 $message .= 'your walk notification preferences have been deleted. You can set them up again below';
+            } elseif (is_null(NotifierHelper::getPreferences((int) $user->id))) {
+                // Link from an invitation (view Notifier_invite)
+                $message .= 'you can set up your walk notification preferences below';
             } else {
                 $message .= 'you can change your walk notification preferences below';
             }

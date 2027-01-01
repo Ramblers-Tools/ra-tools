@@ -66,9 +66,19 @@ jobs:
           zip -r ../dist/packages/plg_webservices_ra_tools.zip .
           cd ..
 
-          # plg_cli_ra_houskeeping
-          cd plg_cli_ra_houskeeping
-          zip -r ../dist/packages/plg_cli_ra_houskeeping.zip .
+          # plg_ra_housekeeping
+          cd plg_ra_housekeeping
+          zip -r ../dist/packages/plg_ra_housekeeping.zip .
+          cd ..
+
+          # plg_task_ra_tools
+          cd plg_task_ra_tools
+          zip -r ../dist/packages/plg_task_ra_tools.zip .
+          cd ..
+
+          # plg_task_ra_housekeeping
+          cd plg_task_ra_housekeeping
+          zip -r ../dist/packages/plg_task_ra_housekeeping.zip .
           cd ..
           # tpl_ra_tools_admin — administrator template
           cd tpl_ra_tools_admin
@@ -94,7 +104,9 @@ jobs:
           cp dist/packages/plg_system_ra_tools.zip      dist/pkg/packages/
           cp dist/packages/plg_user_ra_profiles.zip     dist/pkg/packages/
           cp dist/packages/plg_webservices_ra_tools.zip dist/pkg/packages/
-          cp dist/packages/plg_cli_ra_houskeeping.zip dist/pkg/packages/
+          cp dist/packages/plg_ra_housekeeping.zip dist/pkg/packages/
+          cp dist/packages/plg_task_ra_tools.zip dist/pkg/packages/
+          cp dist/packages/plg_task_ra_housekeeping.zip dist/pkg/packages/
           cp dist/packages/tpl_ra_tools_admin.zip       dist/pkg/packages/
 
           # Zip the whole thing
@@ -106,6 +118,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.VERSION }}-beta
+          # Tag the commit that was built, not whatever the default branch is
+          target_commitish: ${{ github.sha }}
           name: v${{ steps.version.outputs.VERSION }} (beta)
           prerelease: true
           body: |

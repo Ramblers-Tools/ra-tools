@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form addfieldprefix="Ramblers\Component\Ra_tools\Site\Field">
+    <fieldset name="invite"
+              label="Invite a member to the Walks notifier">
+        <!-- group_code or all_groups is set at run time by Notifier_inviteModel::getForm -->
+        <field
+            name="user_id"
+            type="rauser"
+            label="Member"
+            description="The member to whom the invitation will be emailed."
+            required="true"
+            filter="integer" />
+    </fieldset>
+</form>

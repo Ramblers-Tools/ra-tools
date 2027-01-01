@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+    <layout title="Invite to Walks notifier">
+        <message>
+            <![CDATA[Select a member and email them a link to set up their Walks notifier preferences. Use the access level of the menu item to decide who may send invitations]]>
+        </message>
+    </layout>
+    <fields name="params">
+        <fieldset name="basic" label="Options">
+            <field name="all_groups"
+                   type="radio"
+                   label="Members of all groups"
+                   description="Yes: members of any group can be invited. No: only members of the group below"
+                   layout="joomla.form.field.radio.switcher"
+                   default="0"
+                   filter="integer">
+                <option value="0">JNO</option>
+                <option value="1">JYES</option>
+            </field>
+            <field name="group_code"
+                   type="text"
+                   label="Group code"
+                   description="Only members whose home group is this code can be invited. Leave blank for the home group of the person sending the invitation"
+                   maxlength="4"
+                   size="4"
+                   filter="string"
+                   showon="all_groups:0"/>
+            <field name="page_intro"
+                   type="editor"
+                   label="Introduction"
+                   description="Optional text shown above the form"
+                   filter="safehtml"/>
+        </fieldset>
+    </fields>
+</metadata>

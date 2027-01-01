@@ -26,7 +26,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\Controller\FormController;
 //use Joomla\CMS\Router\Route;
 use Joomla\CMS\Toolbar\ToolbarHelper;
-use Joomla\CMS\Filesystem\Folder;
+use Joomla\Filesystem\Folder;
 use Joomla\Database\DatabaseFactory;
 use Joomla\Database\DatabaseInterface;
 use Ramblers\Component\Ra_tools\Site\Helpers\JsonHelper;
@@ -87,8 +87,12 @@ class ReportsController extends FormController {
 
     private function deleteFolder($target) {
         if (file_exists(JPATH_SITE . $target)) {
-            Folder::delete(JPATH_SITE . $target);
-            echo JPATH_SITE . "$target deleted<br>";
+            try {
+                Folder::delete(JPATH_SITE . $target);
+                echo JPATH_SITE . "$target deleted<br>";
+            } catch (\Exception $e) {
+                echo JPATH_SITE . "$target could not be deleted<br>";
+            }
         } else {
             echo "$target not found<br>";
         }

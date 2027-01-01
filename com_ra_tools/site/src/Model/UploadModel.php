@@ -225,14 +225,6 @@ class UploadModel extends FormModel {
 
         $files = $app->input->files->get('jform', array(), 'raw');
         $array = $app->input->get('jform', array(), 'ARRAY');
-        var_dump($files);
-        echo '<br>';
-        echo $files['file_name'][0];
-        var_dump($files['file_name'][0]);
-        echo '<br>';
-        echo $files['file_name'][0]['name'];
-        echo '<br>';
-        echo $files['file_name'][0]['size'];
 
         if ($files['file_name'][0]['name'] == '') {
             $app->enqueueMessage('Please select a file', 'error');
@@ -245,7 +237,6 @@ class UploadModel extends FormModel {
 
 
         foreach ($files['file_name'] as $singleFile) {
-            jimport('joomla.filesystem.file');
 
             // Check if the server found any error.
             $fileError = $singleFile['error'];

@@ -4,6 +4,7 @@
  * 16/07/25 CB regenerated
  * 20/07/25 CB Publish / Unpublish / Delete
  * 09/11/26 CB prepare for Joomla 6 by removing references to SidebarHelper
+ * 31/12/26 CB return to reports menu, not dashboard
  */
 
 namespace Ramblers\Component\Ra_tools\Administrator\View\Emails;
@@ -109,7 +110,7 @@ class HtmlView extends BaseHtmlView {
                     ->onclick('return false')
                     ->listCheck(false);
         }
-        ToolbarHelper::cancel('emails.cancel', 'Return to Dashboard');
+        ToolbarHelper::cancel('emails.cancel', 'Return to Reports');
     }
 
     /**

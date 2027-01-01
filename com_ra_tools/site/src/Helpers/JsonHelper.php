@@ -10,6 +10,9 @@
  *  25/03/25 CB correct getRemoteData
  * 09/11/26 CB moved lookupApikey from ToolsHelper
  * 14/11/26 RH removed unused getUrl, which would have printed the API key
+ * 15/12/26 CB connect timeout of 15 seconds; getJson stops if there is no API key, error no longer refers to $url,
+ *          and reports a reply that is not valid JSON or lacks summary / data
+ * 16/12/26 CB getRemoteData: timeout and whole-document options for the product scan, site id bound as an integer
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -20,6 +23,8 @@ use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Object\CMSObject;
 use Joomla\CMS\Uri\Uri;
+use Joomla\Database\DatabaseInterface;
+use Joomla\Database\ParameterType;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsHelper;
 use Ramblers\Component\Ra_tools\Site\Helpers\ToolsTable;
 
@@ -29,6 +34,9 @@ class JsonHelper {
     //   private $api_key;
     private $url = 'https://walks-manager.ramblers.org.uk/api/volunteers/';
     public $feedType = 'walksevents';          // This can be over-written
+    // Seconds allowed to connect to a remote server: a working one answers in a second or two,
+    // so this only stops a page waiting for minutes on a server that is down
+    private const CONNECT_TIMEOUT = 15;
 
     public static function getMessages() {
         return self::$messages;
@@ -79,13 +87,17 @@ class JsonHelper {
 //
 //        $api_key = $this->lookupApiKey();
 //        if ($api_key == '') {
-//            $message = $message = 'API key not found - please create a record in API sites';
+//            $message = $message = 'Ramblers Walks Manager API key not found - in RA Tools > API sites, create a record with URL https://ramblers.org.uk and the Walks Manager API key as its token';
 //            Factory::getApplication()->enqueueMessage($message, 'error');
 //            return false;
 //        }
 //
 //        $url .= '&api-key=' . $api_key . '&' . $criteria;
         $feedurl = $this->setUrl($type, $criteria);
+        if ($feedurl === false) {
+            // setUrl has already reported the missing API key
+            return;
+        }
 //        if (JDEBUG) {
 //        echo 'getJson:' . $feedurl . '<br>';
 //        }
@@ -100,8 +112,8 @@ class JsonHelper {
         curl_setopt($ch, CURLOPT_HEADER, false);         // do not include header in output
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false); // do not follow redirects
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);  // do not output result
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $max);  // allow xx seconds for timeout
-        curl_setopt($ch, CURLOPT_TIMEOUT, $max);         // allow xx seconds for timeout
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, self::CONNECT_TIMEOUT);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $max);         // allow xx seconds for the whole transfer
 //      curl_setopt($ch, CURLOPT_REFERER, "com_ra_tools"); // say who wants the feed
 
         $data = curl_exec($ch);
@@ -110,18 +122,29 @@ class JsonHelper {
         curl_close($ch);
 
         if ($httpCode !== 200) {
+            // The feed URL is not shown: it contains the API key
             $message = 'Error: ' . $httpCode;
-            $message .= ', ' . $error;
-            $toolsHelper = new Toolshelper;
-            if ($toolsHelper->isSuperuser()) {
-                $message .= ' ' . $url;
+            if ($error !== '') {
+                $message .= ', ' . $error;
             }
+            $message .= ' (Walks Manager feed ' . $type . ')';
 
             Factory::getApplication()->enqueueMessage($message, 'error');
             return;
         }
 
         $temp = json_decode($data);
+        $expected = ($count == 'Y') ? 'summary' : 'data';
+        if (!is_object($temp) || !isset($temp->$expected)) {
+            $message = 'Walks Manager feed ' . $type . ' returned an invalid response';
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $message .= ' (' . json_last_error_msg() . ')';
+            } else {
+                $message .= ' (no ' . $expected . ')';
+            }
+            Factory::getApplication()->enqueueMessage($message, 'error');
+            return;
+        }
 //        echo '<br><b>Summary</b><br>';
 //        var_dump($temp->summary);
 //        echo '<br><b>Data</b><br>';
@@ -136,21 +159,33 @@ class JsonHelper {
 
     /**
      * Execute a curl command to fetch API data
-     * @param int $api_site_id ID of the record in api_sites
+     * @param int $site_id ID of the record in api_sites
      * @param string $endpoint The required endpoint URL
-     * @return array Decoded response or error info
+     * @param int $timeout Seconds allowed for the whole request (the connection itself is allowed at most CONNECT_TIMEOUT)
+     * @param bool $fullDocument True to return the whole decoded JSON document, including meta,
+     *             instead of just the item or items in data
+     * @return mixed Decoded response, or false on failure (the reasons are in getMessages)
      */
-    public static function getRemoteData($site_id, $endpoint) {
+    public static function getRemoteData($site_id, $endpoint, int $timeout = 300, bool $fullDocument = false) {
         self::$messages = [];
         /*
           $site_id is the id of the record in api_sites
           $endpoint is the project_code/view_name (e.g. /api/index.php/v1/ra_events/events)
           Derived from EventsHelper/getRemoteEvents, but generalised
          */
-        $sql = 'SELECT * FROM #__ra_api_sites WHERE id=' . $site_id;
-        $toolsHelper = new ToolsHelper;
-        $site = $toolsHelper->getItem($sql);
-        $token = trim($site->token);
+        $site_id = (int) $site_id;
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $db->getQuery(true)
+                ->select('*')
+                ->from($db->quoteName('#__ra_api_sites'))
+                ->where($db->quoteName('id') . ' = :id')
+                ->bind(':id', $site_id, ParameterType::INTEGER);
+        $site = $db->setQuery($query)->loadObject();
+        if (!$site) {
+            self::$messages[] = 'API site ' . $site_id . ' not found';
+            return false;
+        }
+        $token = trim((string) $site->token);
 
         $url = $site->url . $endpoint;
         if (JDEBUG) {
@@ -160,9 +195,8 @@ class JsonHelper {
             self::$messages[] = $message;
             self::$messages[] = 'Authentication token is configured';
         }
-//      set up maximum time of 5 minutes
-        $max = 5 * 60;
-        set_time_limit($max);
+        $max = max(1, $timeout);
+        set_time_limit($max + 30);
 
 // HTTP request headers
         $headers = [
@@ -181,7 +215,7 @@ class JsonHelper {
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_ENCODING => 'utf-8',
                     CURLOPT_MAXREDIRS => 10,
-                    CURLOPT_CONNECTTIMEOUT => $max,
+                    CURLOPT_CONNECTTIMEOUT => min(self::CONNECT_TIMEOUT, $max),
                     CURLOPT_TIMEOUT => $max,
                     CURLOPT_FOLLOWLOCATION => true,
                     CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_2TLS,
@@ -236,6 +270,10 @@ class JsonHelper {
             return false;
         }
 
+        if ($fullDocument) {
+            return $details;
+        }
+
         if (isset($details['data']['attributes'])) {
             // Single item response
             $item = (object) $details['data']['attributes'];
@@ -269,7 +307,7 @@ class JsonHelper {
         $toolsHelper = new Toolshelper;
         $api_key = $this->lookupApiKey();
         if ($api_key == '') {
-            $message = 'API key not found - please create a record in API sites';
+            $message = 'Ramblers Walks Manager API key not found - in RA Tools > API sites, create a record with URL https://ramblers.org.uk and the Walks Manager API key as its token';
             Factory::getApplication()->enqueueMessage($message, 'error');
             return false;
         }
@@ -287,7 +325,7 @@ class JsonHelper {
         }
         $api_key = $this->lookupApiKey();
         if ($api_key == '') {
-            $message = 'API key not found - please create a record in API sites';
+            $message = 'Ramblers Walks Manager API key not found - in RA Tools > API sites, create a record with URL https://ramblers.org.uk and the Walks Manager API key as its token';
             Factory::getApplication()->enqueueMessage($message, 'error');
             return false;
         }
@@ -306,7 +344,7 @@ class JsonHelper {
         // Parameter may be a comma delimited array of ids
         // Returns a button with a link to show the JSON feed for the given event
         $this->setKey();
-        $target = $this->setUrl('group-event', 'ids=' . $id);
+        $target = $this->setUrl('group-event', 'ids=' . (INT) $id);
         $toolsHelper = new ToolsHelper;
 
         return$toolsHelper->imageButton('I', $target, true);

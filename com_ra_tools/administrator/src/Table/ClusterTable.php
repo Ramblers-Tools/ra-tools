@@ -20,7 +20,7 @@ use Joomla\CMS\Tag\TaggableTableTrait;
 use \Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use \Joomla\CMS\Filter\OutputFilter;
-use \Joomla\CMS\Filesystem\File;
+use Joomla\Filesystem\File;
 use \Joomla\Registry\Registry;
 use \Ramblers\Component\Ra_tools\Administrator\Helper\Ra_toolsHelper;
 use \Joomla\CMS\Helper\ContentHelper;

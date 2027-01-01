@@ -200,7 +200,7 @@
 		class="class:puzzle-piece"
 		dashboard="components"
 		>
-		<params>{"hideitems":["com_ra_tools","com_ra_delivery","com_ra_mailman","com_miniorange_oauth","com_ra_tenant_status","com_ra_events","com_ra_setup","com_ra_develop","com_ra_treasurer"]}</params>
+		<params>{"hideitems":["com_ra_tools","com_ra_delivery","com_ra_mailman","com_miniorange_oauth","com_ra_tenant_status","com_ra_events","com_ra_setup","com_ra_develop","com_ra_treasurer","com_ra_footpaths"]}</params>
 	</menuitem>
 
 	<!-- Ramblers Tools addition: RA Tools promoted to its own top-level heading.
@@ -367,6 +367,28 @@
 				type="component"
 				element="com_ra_treasurer"
 				link="index.php?option=com_ra_treasurer&amp;view=claimtypes"
+			/>
+		</menuitem>
+
+		<!-- Ramblers Tools addition: RA Footpaths, mirroring the menu its own
+		     manifest (ra_footpaths.xml <administration>) registers. -->
+		<menuitem
+			title="RA Footpaths"
+			type="component"
+			element="com_ra_footpaths"
+			link="index.php?option=com_ra_footpaths"
+			>
+			<menuitem
+				title="Dashboard"
+				type="component"
+				element="com_ra_footpaths"
+				link="index.php?option=com_ra_footpaths&amp;view=dashboard"
+			/>
+			<menuitem
+				title="Inspectors"
+				type="component"
+				element="com_ra_footpaths"
+				link="index.php?option=com_ra_footpaths&amp;view=inspectors"
 			/>
 		</menuitem>
 	</menuitem>

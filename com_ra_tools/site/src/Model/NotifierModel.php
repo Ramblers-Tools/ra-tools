@@ -3,6 +3,7 @@
 /**
  * 07/12/26 CB created: walk notifier preferences of the current user
  * 14/12/26 CB current user from NotifierHelper::userId (logged in, or addressee of an email link)
+ * 19/12/26 CB save: agreed_conditions must be set
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Model;
@@ -52,6 +53,10 @@ class NotifierModel extends FormModel {
         $userId = NotifierHelper::userId();
         if ($userId <= 0) {
             $this->setError('Please log in');
+            return false;
+        }
+        if ((int) ($data['agreed_conditions'] ?? 0) !== 1) {
+            $this->setError('Please agree to the Terms and Conditions');
             return false;
         }
         $coords = NotifierHelper::postcodeToLatLng((string) ($data['postcode'] ?? ''));

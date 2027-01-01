@@ -262,7 +262,6 @@ class ClusterModel extends AdminModel
 	 */
 	protected function prepareTable($table)
 	{
-		jimport('joomla.filter.output');
 
 		if (empty($table->id))
 		{

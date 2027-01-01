@@ -109,7 +109,7 @@ class ClustersController extends AdminController
                 echo $row->code . ',';
             }
         }    
-        $back = '/administrator/index.php?option=com_ra_tools&view=clusters';
+        $back = 'administrator/index.php?option=com_ra_tools&view=clusters';
         echo $toolsHelper->backButton($back);
     }
 }

@@ -21,6 +21,7 @@ use Joomla\CMS\Component\Router\RouterServiceTrait;
 use Joomla\CMS\Extension\BootableExtensionInterface;
 use Joomla\CMS\Extension\MVCComponent;
 use Joomla\CMS\HTML\HTMLRegistryAwareTrait;
+use Joomla\Database\DatabaseInterface;
 use Joomla\CMS\Tag\TagServiceTrait;
 use Psr\Container\ContainerInterface;
 use Joomla\CMS\Categories\CategoryServiceInterface;
@@ -43,7 +44,7 @@ class Ra_toolsComponent extends MVCComponent implements RouterServiceInterface, 
 	/** @inheritdoc  */
 	public function boot(ContainerInterface $container)
 	{
-		$db = $container->get('DatabaseDriver');
+		$db = $container->get(DatabaseInterface::class);
 		$this->getRegistry()->register('ra_tools', new RA_TOOLS($db));
 	}
 

@@ -115,4 +115,122 @@ check(!AppSignIn::hasScope('bookings footpaths', 'walkroutes.write'), 'a 4.4.0 t
 check(!AppSignIn::hasScope(AppSignIn::SCOPES, 'walkroutes'), 'the write scope is not a read scope');
 check(!AppSignIn::hasScope(AppSignIn::SCOPES, 'footpaths.write'), 'new tokens still cannot write footpath records');
 check(!AppSignIn::hasScope('bookings', ''), 'an empty scope is never granted');
+// Website login links for booking from the app (4.7.0).
+check(AppSignIn::hasScope(AppSignIn::SCOPES, 'weblogin'), 'a new token can ask for a website login link');
+check(!AppSignIn::hasScope('bookings footpaths walkroutes.write', 'weblogin'), 'a 4.5.0 token cannot');
+check(!AppSignIn::hasScope(AppSignIn::SCOPES, 'web'), 'part of the weblogin scope does not count');
+
+$root = 'https://example.org/';
+$event = 'https://example.org/index.php?option=com_ra_events&view=event&id=42';
+check(AppSignIn::webLoginReturn($event, $root) === $event, 'an event page on the site is allowed');
+check(AppSignIn::webLoginReturn('https://example.org/events/christmas-dinner.html#book', $root) !== null, 'so is a friendly address with a fragment');
+check(AppSignIn::webLoginReturn('https://EXAMPLE.org/', $root) !== null, 'and the home page, whatever the case of the host');
+check(AppSignIn::webLoginReturn('https://example.org:443/x', $root) !== null, 'the default port is the same site');
+foreach ([
+    'another site' => 'https://evil.example/index.php',
+    'a look-alike host' => 'https://example.org.evil.example/',
+    'a host ending the same' => 'https://notexample.org/',
+    'plain http on an https site' => 'http://example.org/',
+    'another port' => 'https://example.org:8443/',
+    'the app scheme' => 'ramblerstools://signin',
+    'javascript' => 'javascript:alert(1)',
+    'a relative address' => '/index.php?option=com_ra_events',
+    'a protocol-relative address' => '//evil.example/',
+    'a user name' => 'https://evil@example.org/',
+    'the administrator' => 'https://example.org/administrator/index.php',
+    'the administrator in capitals' => 'https://example.org/Administrator/',
+    'the administrator encoded' => 'https://example.org/%61dministrator/',
+    'the API' => 'https://example.org/api/index.php/v1/users',
+    'dot segments' => 'https://example.org/events/../administrator/',
+    'a backslash' => 'https://example.org\\@evil.example/',
+    'a space' => 'https://example.org/a b',
+    'a new line' => "https://example.org/\nSet-Cookie:x",
+    'nothing' => '',
+    'too long' => 'https://example.org/' . str_repeat('a', 240),
+] as $what => $bad) {
+    check(AppSignIn::webLoginReturn($bad, $root) === null, "a login link may not lead to $what");
+}
+$sub = 'https://example.org/joomla/';
+check(AppSignIn::webLoginReturn('https://example.org/joomla/index.php?option=com_ra_events', $sub) !== null, 'a site in a folder allows its own pages');
+check(AppSignIn::webLoginReturn('https://example.org/joomla', $sub) !== null, 'and its folder without the slash');
+check(AppSignIn::webLoginReturn('https://example.org/other/', $sub) === null, 'but not the rest of the host');
+check(AppSignIn::webLoginReturn('https://example.org/joomla/administrator/', $sub) === null, 'nor its administrator');
+
+$web = ['code_challenge' => AppSignIn::WEBLOGIN_MARKER, 'redirect_uri' => $event, 'client_id' => 'ramblers-tools-ios',
+    'expires' => '2026-11-14 12:01:00'];
+check(AppSignIn::webLoginCodeProblem($web, $now) === null, 'a fresh website login code works');
+check(AppSignIn::webLoginCodeProblem($web, $now->modify('+61 seconds')) === 'expired', 'but not after 60 seconds');
+check(AppSignIn::codeProblem($web, ['client_id' => 'ramblers-tools-ios', 'redirect_uri' => $event, 'code_verifier' => $verifier], $now) === 'kind',
+        'a website login code can never be swapped for a token');
+check(AppSignIn::webLoginCodeProblem(['code_challenge' => $challenge] + $web, $now) === 'kind', 'and a sign-in code never logs anyone in to the website');
+// 4.7.1: a website session started from the app stays out of the account pages.
+check(AppSignIn::appLoginMayUse('com_ra_events', 'booking.save', ''), 'an app login can book an event');
+check(AppSignIn::appLoginMayUse('com_content', '', 'article'), 'and see pages');
+check(AppSignIn::appLoginMayUse('com_users', 'user.logout', ''), 'and log out');
+check(AppSignIn::appLoginMayUse('com_users', 'User.Login', ''), 'and log in properly, whatever the case');
+check(AppSignIn::appLoginMayUse('com_users', 'captive.validate', ''), 'and answer the two-factor prompt');
+check(AppSignIn::appLoginMayUse('com_users', '', 'captive'), 'and see it');
+check(AppSignIn::appLoginMayUse('com_users', '', 'login'), 'and see the login page');
+foreach ([
+    'the profile form' => ['', 'profile'], 'saving the profile (email, password)' => ['profile.save', ''],
+    'two-factor methods' => ['', 'methods'], 'adding a two-factor method' => ['method.save', ''],
+    'turning two-factor off' => ['methods.disable', ''], 'password reset' => ['reset.confirm', ''],
+    'a made-up task' => ['user.anything', ''],
+] as $what => [$task, $view]) {
+    check(!AppSignIn::appLoginMayUse('com_users', $task, $view), "an app login can't use $what");
+}
+check(!AppSignIn::appLoginMayUse(' COM_USERS ', '', 'profile'), 'whatever the case of the component');
+// 4.7.2: the administrator and API however the path is written, and printable ASCII only.
+foreach ([
+    'the administrator after two slashes' => 'https://example.org//administrator/',
+    'the administrator after three slashes' => 'https://example.org///administrator/index.php',
+    'the administrator after an encoded slash' => 'https://example.org/%2fadministrator/',
+    'the API after two slashes' => 'https://example.org//api/index.php/v1/users',
+    'the administrator with an encoded backslash' => 'https://example.org/administrator%5c',
+    'the administrator after an encoded backslash' => 'https://example.org/%5cadministrator/',
+    'dot segments with an encoded backslash' => 'https://example.org/events/..%5cadministrator/',
+    'an encoded new line' => 'https://example.org/a%0ab',
+    'a line separator (U+2028)' => "https://example.org/a\u{2028}b",
+    'a no-break space' => "https://example.org/a\u{00A0}b",
+    'a user name that looks like the host' => 'https://example.org@evil.example/',
+    'a tab' => "https://example.org/a\tb",
+] as $what => $bad) {
+    check(AppSignIn::webLoginReturn($bad, $root) === null, "a login link may not lead to $what");
+}
+check(AppSignIn::webLoginReturn('https://example.org/joomla//administrator/', $sub) === null, 'nor a folder site\'s administrator after two slashes');
+check(AppSignIn::webLoginReturn('https://example.org/joomla/%2Fapi/', $sub) === null, 'nor its API after an encoded slash');
+$long = 'https://example.org/' . str_repeat('a', AppSignIn::WEBLOGIN_RETURN_MAX - 20);
+check(strlen($long) === 255 && AppSignIn::webLoginReturn($long, $root) === $long, 'an address of 255 characters is allowed');
+check(AppSignIn::webLoginReturn($long . 'a', $root) === null, 'but not 256');
+check(AppSignIn::webLoginReturn('HTTPS://example.org/events/', $root) !== null, 'the scheme may be in capitals');
+check(AppSignIn::webLoginReturn('https://example.org/administrators-guide.html', $root) !== null, 'a page whose name starts with "administrator" is fine');
+check(AppSignIn::webLoginReturn('https://example.org/events//christmas.html', $root) !== null, 'and so are repeated slashes elsewhere');
+
+check(AppSignIn::requestString('abc') === 'abc', 'a single value is taken');
+check(AppSignIn::requestString(null) === '', 'a missing value is empty');
+check(AppSignIn::requestString(['abc']) === null, 'a list (code[]=...) is refused');
+check(AppSignIn::requestString(42) === null, 'and so is anything else that is not a string');
+
+check(AppSignIn::webLoginMemberProblem(0, '', '2026-11-01 10:00:00') === null, 'a member may be logged in from the app');
+check(AppSignIn::webLoginMemberProblem(0, 'a1b2c3', '2026-11-01 10:00:00') === null, 'even with a password reset in progress');
+check(AppSignIn::webLoginMemberProblem(1, '', '2026-11-01 10:00:00') === 'blocked', 'but not when blocked');
+check(AppSignIn::webLoginMemberProblem(0, 'a1b2c3', null) === 'not_activated', 'nor an account never activated');
+check(AppSignIn::webLoginMemberProblem(0, 'a1b2c3', '0000-00-00 00:00:00') === 'not_activated', 'with a zero last visit either');
+check(AppSignIn::webLoginMemberProblem(0, '', null) === null, 'an activated account that has never visited is fine');
+
+check(AppSignIn::webLinkAccountProblem(false) === null, 'a member (administrator or not) may have a website login link');
+check(AppSignIn::webLinkAccountProblem(true) === 'reset', 'but not one that must set a new password');
+
+check(AppSignIn::webLoginSituation(0, true, 7) === 'guest', 'nobody logged in: the member can continue');
+check(AppSignIn::webLoginSituation(7, false, 7) === 'same', 'the member already logged in');
+check(AppSignIn::webLoginSituation(8, false, 7) === 'other', 'someone else logged in is never swapped');
+check(AppSignIn::webLoginSituation(8, true, 7) === 'guest', 'a guest with a stale id is a guest');
+
+$signIn = ['user_id' => 7, 'created' => '2026-11-01 12:00:00', 'last_used' => '2026-11-14 11:00:00', 'revoked' => null, 'block' => 0];
+check(AppSignIn::webLoginSessionProblem($signIn, 7, $now) === null, 'a website session from a working app sign-in carries on');
+check(AppSignIn::webLoginSessionProblem(null, 7, $now) === 'gone', 'it ends when the sign-in is gone');
+check(AppSignIn::webLoginSessionProblem(['revoked' => '2026-11-14 11:30:00'] + $signIn, 7, $now) === 'revoked', 'or removed');
+check(AppSignIn::webLoginSessionProblem(['last_used' => '2026-05-01 12:00:00', 'created' => '2026-05-01 12:00:00'] + $signIn, 7, $now) === 'expired', 'or no longer works');
+check(AppSignIn::webLoginSessionProblem(['block' => 1] + $signIn, 7, $now) === 'blocked', 'or the member is blocked');
+check(AppSignIn::webLoginSessionProblem($signIn, 8, $now) === 'user', 'or the sign-in is someone else\'s');
 echo "All passed\n";

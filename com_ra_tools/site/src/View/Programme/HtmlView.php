@@ -10,6 +10,8 @@
  * 02/02/26 CB Always show criteria if not from menu
  * 10/08/26 CB use search radius from component params, not menu params
  * 21/09/26 CB remove diagnostic display
+ * 15/12/26 CB display_type from the URL (simple or map) takes precedence (issue #110);
+ *             no 'single group' diagnostic; group_type available to the template; title only when set
  */
 
 namespace Ramblers\Component\Ra_tools\Site\View\Programme;
@@ -28,6 +30,7 @@ class HtmlView extends BaseHtmlView {
     protected $display_type;
     protected $filter_type;
     protected $group;
+    protected $group_type;
     protected $intro;
     protected $limit = 0;
     protected $lookahead_weeks = 0;
@@ -62,11 +65,10 @@ class HtmlView extends BaseHtmlView {
                 $this->radius = $params->get('radius', '25');
                 $this->group = $params->get('default_group', '');
             } else {
-                $group_type = $menu_params->get('group_type', 'single');
-                if (($group_type == "single")) {
+                $this->group_type = $menu_params->get('group_type', 'single');
+                if (($this->group_type == "single")) {
                     $this->group = $params->get('default_group');
-                    echo 'single group: ' . $this->group . '<br>';
-                } elseif ($group_type == "list") {
+                } elseif ($this->group_type == "list") {
                     $this->group = $params->get('group_list');
                 } else {
                     $this->group = $menu_params->get('code');
@@ -90,13 +92,13 @@ class HtmlView extends BaseHtmlView {
             $this->display_type = $params->get('display_type', 'simple');
             $this->limit = (int) $params->get('limit');
 
-            $title = 'Walks for ';
+            $this->title = 'Walks for ';
             if (strlen($this->group) == 2) {
                 // Area
-                $title .= $this->toolsHelper->lookupArea($this->group);
+                $this->title .= $this->toolsHelper->lookupArea($this->group);
                 $this->group = $this->toolsHelper->expandArea($this->group);
             } else {
-                $title .= $this->toolsHelper->lookupGroup($this->group);
+                $this->title .= $this->toolsHelper->lookupGroup($this->group);
             }
             $layout = Factory::getApplication()->input->getCmd('layout', '');
             if ($layout == 'radius') {
@@ -104,13 +106,16 @@ class HtmlView extends BaseHtmlView {
                 $this->radius = 30;
             }
         }
-//        var_dump($this->params);
+        // A list or map chosen with the button at the foot of the page overrides the setting
+        $this->display_type = ToolsHelper::displayTypeOverride($this->display_type);
 
         $wa = $this->document->getWebAssetManager();
         $wa->useScript('keepalive')
                 ->useScript('form.validate');
 
-        echo "<h2>" . $title . "</h2>";
+        if ((string) $this->title !== '') {
+            echo '<h2>' . $this->title . '</h2>';
+        }
         return parent::display($tpl);
     }
 

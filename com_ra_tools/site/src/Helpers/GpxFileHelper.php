@@ -9,7 +9,8 @@ use DOMElement;
 use DOMNode;
 use DOMXPath;
 use Joomla\CMS\Factory;
-use Joomla\CMS\Filesystem\File;
+use Joomla\CMS\Language\Transliterate;
+use Joomla\Filesystem\File;
 use RuntimeException;
 
 /**
@@ -226,6 +227,30 @@ final class GpxFileHelper {
         return $filename;
     }
 
+    /**
+     * Turns the name of an uploaded file into one that normaliseFilename accepts:
+     * accented letters become plain ones, any other character not allowed becomes a space,
+     * spaces are collapsed and the name is shortened if need be.
+     * "Nettlestone to,Bembridge.gpx" becomes "Nettlestone to Bembridge.gpx"
+     */
+    private static function safeUploadFilename(string $filename): string {
+        $filename = basename(trim(str_replace('\\', '/', $filename)));
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        if ($extension !== 'gpx') {
+            throw new RuntimeException('Only files with the .gpx extension are accepted.');
+        }
+        $stem = Transliterate::utf8_latin_to_ascii(pathinfo($filename, PATHINFO_FILENAME));
+        $stem = preg_replace('/[^A-Za-z0-9._ -]+/', ' ', $stem);
+        $stem = preg_replace('/ {2,}/', ' ', $stem);
+        $stem = preg_replace('/^[^A-Za-z0-9]+/', '', $stem);
+        $stem = rtrim(substr($stem, 0, 116), ' .');
+        if ($stem === '') {
+            $stem = 'route';
+        }
+
+        return $stem . '.gpx';
+    }
+
     public static function readRoute(string $filename): array {
         $path = self::resolveFile($filename);
         $document = self::loadDocument((string) file_get_contents($path));
@@ -427,7 +452,7 @@ final class GpxFileHelper {
             throw new RuntimeException('GPX files must be between 1 byte and 20 MB.');
         }
 
-        $filename = self::normaliseFilename((string) $upload['name']);
+        $filename = self::normaliseFilename(self::safeUploadFilename((string) $upload['name']));
         $contents = file_get_contents((string) $upload['tmp_name']);
         if ($contents === false) {
             throw new RuntimeException('Unable to read the uploaded file.');
@@ -439,8 +464,10 @@ final class GpxFileHelper {
             throw new RuntimeException('A GPX file with that filename already exists.');
         }
 
-        if (!File::upload((string) $upload['tmp_name'], $target, false, false)) {
-            throw new RuntimeException('Unable to store the uploaded GPX file.');
+        try {
+            File::upload((string) $upload['tmp_name'], $target, false, false);
+        } catch (\Exception $e) {
+            throw new RuntimeException('Unable to store the uploaded GPX file.', 0, $e);
         }
 
         return $filename;
@@ -448,8 +475,10 @@ final class GpxFileHelper {
 
     public static function deleteRoute(string $filename): string {
         $path = self::resolveFile($filename);
-        if (!File::delete($path)) {
-            throw new RuntimeException('Unable to delete the GPX file.');
+        try {
+            File::delete($path);
+        } catch (\Exception $e) {
+            throw new RuntimeException('Unable to delete the GPX file.', 0, $e);
         }
 
         return basename($path);
