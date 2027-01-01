@@ -3,6 +3,15 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.15</version>
+        <date>2027-01-01</date>
+        <note>
+            <item><![CDATA[Product scan inventory: the reply says how far RA SSO is set up on this site: whether it is installed, whether the provider and the email and username attributes are filled in, and whether it is switched on. Yes or no answers only, never the client ID, secret or any other setting]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.14</version>
         <date>2027-01-01</date>
         <note>

@@ -17,6 +17,7 @@
  *          for or not, so the master sees components and plugins missing from its catalogue (section 3.8.3)
  * 01/01/27 Claude scheduled tasks (filter[tasks]=ra_tools,ra_delivery): the state and run history of each task whose
  *          routine starts with one of the prefixes given; never its parameters or note (section 3.8.5)
+ * 01/01/27 Claude sso: how far RA SSO is set up, as yes or no answers only (section 3.2)
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -384,6 +385,76 @@ final class InventoryHelper {
             $query->where('(' . implode(' OR ', $likes) . ')');
 
             return self::tasks((array) $db->setQuery($query)->loadObjectList(), $prefixes);
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** The plugins an RA SSO login needs: system shows the button and finishes the login, webservices takes the callback */
+    public const SSO_PLUGINS = ['system', 'webservices'];
+
+    /**
+     * How far RA SSO is set up, for meta.sso. Yes or no answers only: never a setting's value.
+     * - started: any setting has been filled in;
+     * - provider: the client ID, client secret, scope, and authorise and token endpoints are all filled in
+     *   (not the user info endpoint, which RA SSO doesn't use when the provider sends an ID token);
+     * - mapping: the email and username attributes are both chosen, which needs a successful Test Configuration;
+     * - enabled: RA SSO's own Enable SSO switch, which is on from installation;
+     * - plugins: both SSO_PLUGINS are enabled.
+     *
+     * @param   array       $extensions  Rows of #__extensions: type, folder, element, enabled
+     * @param   array|null  $config      The row of #__ra_sso_config, or null if there is none
+     *
+     * @return  array  ['installed' => false], or installed and the five answers above
+     */
+    public static function sso(array $extensions, ?array $config): array {
+        $installed = false;
+        $plugins = [];
+        foreach ($extensions as $row) {
+            $row = (array) $row;
+            if ($row['type'] === 'component' && $row['element'] === 'com_ra_sso') {
+                $installed = true;
+            } elseif ($row['type'] === 'plugin' && $row['element'] === 'ra_sso' && (int) $row['enabled'] === 1) {
+                $plugins[] = $row['folder'];
+            }
+        }
+        if (!$installed) {
+            return ['installed' => false];
+        }
+
+        $filled = static fn(string $column): bool => trim((string) ($config[$column] ?? '')) !== '';
+        $provider = array_map($filled, ['client_id', 'client_secret', 'app_scope', 'authorize_endpoint', 'access_token_endpoint']);
+        $mapping = array_map($filled, ['email_attr', 'username_attr']);
+
+        return [
+            'installed' => true,
+            'started' => in_array(true, array_merge($provider, $mapping, [$filled('appname'), $filled('redirecturi')]), true),
+            'provider' => !in_array(false, $provider, true),
+            'mapping' => !in_array(false, $mapping, true),
+            'enabled' => (int) ($config['sso_enable'] ?? 0) === 1,
+            'plugins' => array_diff(self::SSO_PLUGINS, $plugins) === [],
+        ];
+    }
+
+    /** Reads how far RA SSO is set up (see sso()). Null if it can't be read. */
+    public static function readSso(DatabaseInterface $db): ?array {
+        try {
+            $query = $db->getQuery(true)
+                    ->select($db->quoteName(['type', 'folder', 'element', 'enabled']))
+                    ->from($db->quoteName('#__extensions'))
+                    ->whereIn($db->quoteName('element'), ['com_ra_sso', 'ra_sso'], ParameterType::STRING);
+            $extensions = (array) $db->setQuery($query)->loadAssocList();
+            if (!self::sso($extensions, null)['installed']) {
+                return ['installed' => false];
+            }
+            // RA SSO keeps its settings in the row with id 1
+            $query = $db->getQuery(true)
+                    ->select($db->quoteName(['appname', 'redirecturi', 'client_id', 'client_secret', 'app_scope', 'authorize_endpoint',
+                                'access_token_endpoint', 'email_attr', 'username_attr', 'sso_enable']))
+                    ->from($db->quoteName('#__ra_sso_config'))
+                    ->where($db->quoteName('id') . ' = 1');
+
+            return self::sso($extensions, $db->setQuery($query)->loadAssoc() ?: null);
         } catch (\Throwable $e) {
             return null;
         }
