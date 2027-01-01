@@ -15,6 +15,8 @@
  * 16/12/26 CB Created
  * 20/12/26 Claude meta includes app_users, the number of members using the Ramblers Tools app (a count only);
  *          filter[discover]=ra adds every Ramblers extension installed, marked discovered (product-scan-plan.md, 3.8.3)
+ * 01/01/27 Claude filter[tasks]=ra_tools,ra_delivery adds meta.tasks, the scheduled tasks with those routine prefixes,
+ *          and meta.lazy_scheduler (product-scan-plan.md, 3.8.5)
  */
 
 namespace Ramblers\Component\Ra_tools\Api\Controller;
@@ -53,6 +55,14 @@ class InventoryController extends BaseController {
         if ($discover !== '' && $discover !== InventoryHelper::DISCOVER_RA) {
             $this->send(400, InventoryHelper::error(400, 'filter[discover] may only be ' . InventoryHelper::DISCOVER_RA));
         }
+        $taskPrefixes = null;
+        if (trim((string) ($filter['tasks'] ?? '')) !== '') {
+            try {
+                $taskPrefixes = InventoryHelper::parseTaskPrefixes((string) $filter['tasks']);
+            } catch (InvalidArgumentException $e) {
+                $this->send(400, InventoryHelper::error(400, $e->getMessage()));
+            }
+        }
 
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         try {
@@ -84,6 +94,14 @@ class InventoryController extends BaseController {
             $meta['discovered'] = count($discovered['found']);
             $meta['discover_truncated'] = $discovered['truncated'];
             $found += $discovered['found'];
+        }
+
+        if ($taskPrefixes !== null) {
+            // null if the tasks can't be read; the master then reports them as unknown, not missing
+            $tasks = InventoryHelper::readTasks($db, $taskPrefixes);
+            $meta['tasks'] = $tasks['tasks'] ?? null;
+            $meta['tasks_truncated'] = $tasks['truncated'] ?? false;
+            $meta['lazy_scheduler'] = (bool) ComponentHelper::getParams('com_scheduler')->get('lazy_scheduler.enabled', 1);
         }
 
         $this->send(200, InventoryHelper::document($found, $meta));

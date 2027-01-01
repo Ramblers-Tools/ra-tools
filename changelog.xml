@@ -3,6 +3,15 @@
     <changelog>
         <element>pkg_ra_tools</element>
         <type>package</type>
+        <version>4.7.14</version>
+        <date>2027-01-01</date>
+        <note>
+            <item><![CDATA[Product scan inventory: when ramblers.tools asks with filter[tasks] (a list of routine prefixes such as ra_tools,ra_delivery), the reply includes the state and run history of this site's scheduled tasks for those products (last and next run, last exit code, times run and failed), and whether the lazy scheduler is on. Never a task's parameters or note]]></item>
+        </note>
+    </changelog>
+    <changelog>
+        <element>pkg_ra_tools</element>
+        <type>package</type>
         <version>4.7.13</version>
         <date>2026-12-31</date>
         <note>
