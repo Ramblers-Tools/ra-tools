@@ -103,4 +103,49 @@ for ($i = 1; $i <= InventoryHelper::MAX_ENTRIES + 5; $i++) {
 $capped = InventoryHelper::discovered($many, []);
 check(count($capped['found']) === InventoryHelper::MAX_ENTRIES && $capped['truncated'] === true, 'discovery is capped and says so');
 
+// Scheduled tasks (filter[tasks])
+function refusedTasks(string $filter): string {
+    try {
+        InventoryHelper::parseTaskPrefixes($filter);
+    } catch (InvalidArgumentException $e) {
+        return $e->getMessage();
+    }
+    return '';
+}
+check(InventoryHelper::parseTaskPrefixes(' ra_tools, RA_DELIVERY,,ra_tools') === ['ra_tools', 'ra_delivery'], 'task prefixes are trimmed, lower-cased and listed once');
+check(refusedTasks('') !== '' && refusedTasks(' , ') !== '', 'an empty prefix list is refused');
+check(refusedTasks('ra_tools.housekeeping') !== '', 'a full routine id is not a prefix');
+check(refusedTasks("ra_tools' OR 1=1") !== '' && refusedTasks('ra%') !== '', 'a prefix with a quote or wildcard is refused');
+check(refusedTasks('1ra') !== '' && refusedTasks('r') !== '', 'a prefix must start with a letter and have two characters or more');
+check(refusedTasks(implode(',', array_map(fn($i) => 'p' . $i, range(1, 21)))) !== '', 'more than 20 prefixes are refused');
+check(refusedTasks(implode(',', array_map(fn($i) => 'p' . $i, range(1, 20)))) === '', '20 prefixes are accepted');
+
+$taskRows = [
+    (object) ['id' => 7, 'type' => 'ra_tools.housekeeping', 'title' => 'RA Tools Housekeeping', 'state' => '1',
+        'last_execution' => '2026-12-31 20:00:04', 'next_execution' => '2027-01-01 20:00:00', 'last_exit_code' => '0',
+        'times_executed' => '12', 'times_failed' => '1', 'locked' => null, 'params' => '{"secret":"x"}', 'note' => 'private'],
+    (object) ['id' => 3, 'type' => 'ra_tools.walksnotify', 'title' => 'RA Walksnotifier', 'state' => 0,
+        'last_execution' => null, 'next_execution' => '0000-00-00 00:00:00', 'last_exit_code' => null,
+        'times_executed' => 0, 'times_failed' => 0, 'locked' => '2027-01-01 19:00:01'],
+    // LIKE ra_tools.% with an unescaped _ would also match these; they must not be reported
+    (object) ['id' => 4, 'type' => 'raXtools.other', 'title' => 'Not ours', 'state' => 1],
+    (object) ['id' => 5, 'type' => 'ra_toolsextra.x', 'title' => 'Not ours', 'state' => 1],
+    (object) ['id' => 6, 'type' => 'session.gc', 'title' => 'Session GC', 'state' => 1],
+    ['id' => 9, 'type' => 'ra_delivery.pollactivity', 'title' => 'Poll', 'state' => -2, 'last_exit_code' => 3],
+];
+$tasks = InventoryHelper::tasks($taskRows, ['ra_tools', 'ra_delivery']);
+check(array_column($tasks['tasks'], 'id') === [3, 7, 9] && $tasks['truncated'] === false, 'only tasks with a wanted prefix, in id order');
+$hk = $tasks['tasks'][1];
+check($hk === ['id' => 7, 'routine' => 'ra_tools.housekeeping', 'title' => 'RA Tools Housekeeping', 'state' => 1,
+        'last_execution' => '2026-12-31T20:00:04+00:00', 'next_execution' => '2027-01-01T20:00:00+00:00', 'last_exit_code' => 0,
+        'times_executed' => 12, 'times_failed' => 1, 'locked' => null], 'a task is reported with UTC times and numbers, without params or note');
+$wn = $tasks['tasks'][0];
+check($wn['last_execution'] === null && $wn['next_execution'] === null && $wn['last_exit_code'] === null, 'never-run and zero dates are null');
+check($wn['locked'] === '2027-01-01T19:00:01+00:00', 'a running (locked) task says since when');
+check($tasks['tasks'][2]['state'] === -2 && $tasks['tasks'][2]['last_exit_code'] === 3, 'a trashed task is still reported, with its state');
+check(InventoryHelper::tasks($taskRows, ['ra_events'])['tasks'] === [], 'no tasks for a prefix with none');
+$manyTasks = array_map(fn($i) => ['id' => $i, 'type' => 'ra_tools.t' . $i, 'title' => 't', 'state' => 1], range(1, InventoryHelper::MAX_ENTRIES + 3));
+$cappedTasks = InventoryHelper::tasks($manyTasks, ['ra_tools']);
+check(count($cappedTasks['tasks']) === InventoryHelper::MAX_ENTRIES && $cappedTasks['truncated'] === true, 'tasks are capped and say so');
+
 echo "All inventory checks passed\n";

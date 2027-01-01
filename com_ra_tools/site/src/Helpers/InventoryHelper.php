@@ -15,6 +15,8 @@
  * 20/12/26 Claude appUsers: how many members use the Ramblers Tools app on this site (a count only)
  * 20/12/26 Claude discovery (filter[discover]=ra): also reports every Ramblers extension installed, whether asked
  *          for or not, so the master sees components and plugins missing from its catalogue (section 3.8.3)
+ * 01/01/27 Claude scheduled tasks (filter[tasks]=ra_tools,ra_delivery): the state and run history of each task whose
+ *          routine starts with one of the prefixes given; never its parameters or note (section 3.8.5)
  */
 
 namespace Ramblers\Component\Ra_tools\Site\Helpers;
@@ -35,6 +37,9 @@ final class InventoryHelper {
 
     /** The one discovery option: every Ramblers extension */
     public const DISCOVER_RA = 'ra';
+
+    /** The most routine prefixes one request may give in filter[tasks] */
+    public const MAX_TASK_PREFIXES = 20;
 
     /** An app sign-in counts as active if it was used (or made) within this many days. */
     public const APP_ACTIVE_DAYS = 90;
@@ -280,6 +285,119 @@ final class InventoryHelper {
         } catch (\Throwable $e) {
             return null;
         }
+    }
+
+    /**
+     * Turns filter[tasks] into a list of routine prefixes, for example "ra_tools,ra_delivery".
+     * A task belongs to a prefix when its routine id starts with the prefix and a dot (ra_tools.housekeeping).
+     *
+     * @return  string[]  The prefixes, lower-cased, each once
+     *
+     * @throws  InvalidArgumentException  When the list is empty, too long or has a prefix that can't be read
+     */
+    public static function parseTaskPrefixes(string $filter): array {
+        $entries = array_values(array_filter(array_map('trim', explode(',', $filter)), 'strlen'));
+        if (count($entries) === 0) {
+            throw new InvalidArgumentException('filter[tasks] must list at least one routine prefix');
+        }
+        if (count($entries) > self::MAX_TASK_PREFIXES) {
+            throw new InvalidArgumentException('filter[tasks] may list at most ' . self::MAX_TASK_PREFIXES . ' prefixes');
+        }
+        $prefixes = [];
+        foreach ($entries as $entry) {
+            if (preg_match('/^[a-z][a-z0-9_]{1,49}$/i', $entry) !== 1) {
+                throw new InvalidArgumentException('Unrecognised prefix in filter[tasks]: ' . self::clip($entry));
+            }
+            $prefixes[strtolower($entry)] = true;
+        }
+
+        return array_keys($prefixes);
+    }
+
+    /**
+     * Formats rows of #__scheduler_tasks for meta.tasks: only those whose routine starts with one of the prefixes,
+     * at most MAX_ENTRIES, in id order. Times are given in UTC (ISO 8601), or null if never.
+     * Parameters and notes are never reported.
+     *
+     * @return  array  ['tasks' => list, 'truncated' => bool]
+     */
+    public static function tasks(array $rows, array $prefixes): array {
+        $tasks = [];
+        $truncated = false;
+        foreach ($rows as $row) {
+            $row = (object) $row;
+            $routine = strtolower((string) ($row->type ?? ''));
+            $belongs = false;
+            foreach ($prefixes as $prefix) {
+                if (strncmp($routine, $prefix . '.', strlen($prefix) + 1) === 0) {
+                    $belongs = true;
+                    break;
+                }
+            }
+            if (!$belongs) {
+                continue;
+            }
+            if (count($tasks) >= self::MAX_ENTRIES) {
+                $truncated = true;
+                break;
+            }
+            $tasks[(int) $row->id] = [
+                'id' => (int) $row->id,
+                'routine' => $routine,
+                'title' => (string) ($row->title ?? ''),
+                'state' => (int) ($row->state ?? 0),
+                'last_execution' => self::utc($row->last_execution ?? null),
+                'next_execution' => self::utc($row->next_execution ?? null),
+                'last_exit_code' => isset($row->last_exit_code) && $row->last_exit_code !== '' ? (int) $row->last_exit_code : null,
+                'times_executed' => (int) ($row->times_executed ?? 0),
+                'times_failed' => (int) ($row->times_failed ?? 0),
+                'locked' => self::utc($row->locked ?? null),
+            ];
+        }
+        ksort($tasks);
+
+        return ['tasks' => array_values($tasks), 'truncated' => $truncated];
+    }
+
+    /**
+     * Reads the scheduled tasks for the prefixes (see tasks()). Null if they can't be read,
+     * for example on a site without the scheduler.
+     */
+    public static function readTasks(DatabaseInterface $db, array $prefixes): ?array {
+        if ($prefixes === []) {
+            return ['tasks' => [], 'truncated' => false];
+        }
+        try {
+            $query = $db->getQuery(true)
+                    ->select($db->quoteName(['id', 'type', 'title', 'state', 'last_execution', 'next_execution',
+                                'last_exit_code', 'times_executed', 'times_failed', 'locked']))
+                    ->from($db->quoteName('#__scheduler_tasks'))
+                    ->order($db->quoteName('id'));
+            // _ is a LIKE wildcard, so escape it; tasks() checks the prefix exactly anyway
+            $patterns = [];
+            $likes = [];
+            foreach (array_values($prefixes) as $i => $prefix) {
+                $patterns[$i] = str_replace('_', '\\_', $prefix) . '.%';
+                $likes[] = $db->quoteName('type') . ' LIKE :prefix' . $i;
+                $query->bind(':prefix' . $i, $patterns[$i]);
+            }
+            $query->where('(' . implode(' OR ', $likes) . ')');
+
+            return self::tasks((array) $db->setQuery($query)->loadObjectList(), $prefixes);
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** A database datetime (UTC) as ISO 8601, or null for none */
+    public static function utc($value): ?string {
+        $value = trim((string) $value);
+        if ($value === '' || strncmp($value, '0000-00-00', 10) === 0) {
+            return null;
+        }
+        $time = strtotime($value . ' UTC');
+
+        return $time === false ? null : gmdate('Y-m-d\TH:i:sP', $time);
     }
 
     private static function clip(string $text): string {
