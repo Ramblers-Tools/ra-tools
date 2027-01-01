@@ -148,4 +148,28 @@ $manyTasks = array_map(fn($i) => ['id' => $i, 'type' => 'ra_tools.t' . $i, 'titl
 $cappedTasks = InventoryHelper::tasks($manyTasks, ['ra_tools']);
 check(count($cappedTasks['tasks']) === InventoryHelper::MAX_ENTRIES && $cappedTasks['truncated'] === true, 'tasks are capped and say so');
 
+// RA SSO (meta.sso)
+$ssoRows = [
+    ['type' => 'component', 'folder' => '', 'element' => 'com_ra_sso', 'enabled' => 1],
+    ['type' => 'library', 'folder' => '', 'element' => 'ra_sso', 'enabled' => 1],
+    ['type' => 'plugin', 'folder' => 'system', 'element' => 'ra_sso', 'enabled' => '1'],
+    ['type' => 'plugin', 'folder' => 'webservices', 'element' => 'ra_sso', 'enabled' => '1'],
+];
+$ssoConfig = ['appname' => 'other', 'redirecturi' => 'https://x/', 'client_id' => 'the-id', 'client_secret' => 'the-secret', 'app_scope' => 'openid',
+    'authorize_endpoint' => 'https://p/a', 'access_token_endpoint' => 'https://p/t', 'email_attr' => 'email', 'username_attr' => 'name', 'sso_enable' => '1'];
+$all = ['installed' => true, 'started' => true, 'provider' => true, 'mapping' => true, 'enabled' => true, 'plugins' => true];
+check(InventoryHelper::sso([], null) === ['installed' => false], 'sso: not installed');
+check(InventoryHelper::sso([$ssoRows[1]], $ssoConfig) === ['installed' => false], 'sso: the library alone is not RA SSO');
+check(InventoryHelper::sso($ssoRows, $ssoConfig) === $all, 'sso: set up and on, as yes or no only');
+$fresh = array_fill_keys(array_keys($ssoConfig), '');
+$fresh['sso_enable'] = '1';
+check(InventoryHelper::sso($ssoRows, $fresh) == ['started' => false, 'provider' => false, 'mapping' => false] + $all, 'sso: just installed, the switch is on but nothing is set up');
+check(InventoryHelper::sso($ssoRows, ['sso_enable' => 0] + $ssoConfig)['enabled'] === false, 'sso: the switch is off');
+check(InventoryHelper::sso($ssoRows, ['client_secret' => ' '] + $ssoConfig)['provider'] === false, 'sso: a blank secret is not filled in');
+check(InventoryHelper::sso($ssoRows, ['username_attr' => ''] + $ssoConfig)['mapping'] === false, 'sso: both attributes are needed');
+$off = $ssoRows;
+$off[3]['enabled'] = 0;
+check(InventoryHelper::sso($off, $ssoConfig)['plugins'] === false, 'sso: a disabled plugin');
+check(InventoryHelper::sso($ssoRows, null)['started'] === false && InventoryHelper::sso($ssoRows, null)['enabled'] === false, 'sso: no settings row');
+
 echo "All inventory checks passed\n";

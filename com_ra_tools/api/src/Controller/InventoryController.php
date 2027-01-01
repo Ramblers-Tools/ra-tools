@@ -17,6 +17,7 @@
  *          filter[discover]=ra adds every Ramblers extension installed, marked discovered (product-scan-plan.md, 3.8.3)
  * 01/01/27 Claude filter[tasks]=ra_tools,ra_delivery adds meta.tasks, the scheduled tasks with those routine prefixes,
  *          and meta.lazy_scheduler (product-scan-plan.md, 3.8.5)
+ * 01/01/27 Claude meta.sso: how far RA SSO is set up, as yes or no answers only
  */
 
 namespace Ramblers\Component\Ra_tools\Api\Controller;
@@ -86,6 +87,7 @@ class InventoryController extends BaseController {
             'php_version' => PHP_VERSION,
             'ra_tools_version' => $raTools,
             'app_users' => InventoryHelper::appUsers($db),
+            'sso' => InventoryHelper::readSso($db),
             'requested' => count($wanted),
             'generated' => gmdate('Y-m-d\TH:i:sP'),
         ];
